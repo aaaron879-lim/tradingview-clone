@@ -52,8 +52,9 @@ def fetch_live_price(fsym):
     except:
         return None
 
-# 4. Fungsi Mengambil Data Candlestick Historis
+# 4. Fungsi Mengambil Data Candlestick Historis Menggunakan Endpoint v1 Publik
 def fetch_crypto_live(fsym, timeframe, limit):
+    # Menggunakan histominute, histohour, atau histoday versi v1 publik tanpa API Key
     url = f"https://cryptocompare.com{timeframe}"
     params = {"fsym": fsym, "tsym": "USDT", "limit": limit}
     try:
@@ -61,7 +62,7 @@ def fetch_crypto_live(fsym, timeframe, limit):
         res_json = response.json()
         
         if res_json.get("Response") == "Success":
-            data = res_json["Data"]["Data"]
+            data = res_json["Data"]
             df = pd.DataFrame(data)
             df['time'] = pd.to_datetime(df['time'], unit='s')
             df.rename(columns={'time': 'Open_time', 'open': 'Open', 'high': 'High', 'low': 'Low', 'close': 'Close', 'volumeto': 'Volume'}, inplace=True)
@@ -72,14 +73,13 @@ def fetch_crypto_live(fsym, timeframe, limit):
     except:
         return pd.DataFrame()
 
-# 5. PEMBUNGKUS FRAGMENT: Otomatis memuat ulang isi grafik tiap 2 detik tanpa membuat browser hang!
+# 5. PEMBUNGKUS FRAGMENT: Sinkronisasi data real-time berkala tanpa memicu lag halaman
 @st.fragment(run_every=2)
 def render_live_chart():
-    # Jalankan penarikan kombinasi data di dalam fragment
     df = fetch_crypto_live(coin, interval, limit_data)
     current_live_price = fetch_live_price(coin)
 
-    # Selaraskan harga lilin terakhir dengan live price tick detik ini
+    # Selaraskan bar lilin terakhir dengan pergerakan harga detik ini
     if not df.empty and current_live_price:
         last_idx = df.index[-1]
         df.loc[last_idx, 'Close'] = current_live_price
@@ -164,7 +164,7 @@ def render_live_chart():
         col2.metric("Perubahan Lilin Ini", f"${perubahan_harga:+,.2f}", f"{persen_perubahan:+.2f}%")
         col3.metric("Volume Pasar ($)", f"${df['Volume'].iloc[-1]:,.2f}")
     else:
-        st.warning("Menunggu sinkronisasi data pasar terbaru...")
+        st.error("Terjadi kegagalan komunikasi data dengan server global. Silakan tunggu beberapa saat atau lakukan reboot.")
 
 # Panggil fungsi grafik live
 render_live_chart()
