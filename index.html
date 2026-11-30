@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Pro TradingView - No Limits</title>
+    <!-- Memuat Library Grafik Resmi TradingView Lightweight Charts -->
+    <script src="https://unpkg.com"></script>
+    <style>
+        body { margin: 0; padding: 0; background-color: #131722; color: #ffffff; font-family: sans-serif; }
+        #header { padding: 15px; background: #1c2030; display: flex; gap: 15px; align-items: center; box-shadow: 0 4px 6px rgba(0,0,0,0.3); }
+        select { background: #2a2e39; color: white; border: 1px solid #434651; padding: 8px 12px; border-radius: 4px; cursor: pointer; }
+        #chart-container { width: 100vw; height: calc(100vh - 70px); position: relative; }
+        #rsi-container { width: 100vw; height: 150px; background: #131722; border-top: 2px solid #2a2e39; display: none; }
+        .indicator-panel { display: flex; gap: 10px; align-items: center; }
+        label { font-size: 13px; color: #b2b5be; }
+    </style>
+</head>
+<body>
+
+    <div id="header">
+        <strong>⚡ PRO CHART</strong>
+        <select id="coinSelect">
+            <option value="BTCUSDT">BTC/USDT</option>
+            <option value="ETHUSDT">ETH/USDT</option>
+            <option value="SOLUSDT">SOL/USDT</option>
+        </select>
+        
+        <div class="indicator-panel">
+            <label><input type="checkbox" id="toggleMA20" checked> MA 20</label>
+            <label><input type="checkbox" id="toggleMA50" checked> MA 50</label>
+            <label><input type="checkbox" id="toggleMA200" checked> MA 200</label>
+            <label><input type="checkbox" id="toggleBB" checked> Bollinger Bands</label>
+            <label><input type="checkbox" id="toggleRSI" checked> Panel RSI</label>
+        </div>
+    </div>
+
+    <!-- Tempat Grafik Utama -->
+    <div id="chart-container"></div>
+    <!-- Tempat Grafik RSI Bawah -->
+    <div id="rsi-container"></div>
+
+    <script>
+        // 1. Inisialisasi Grafik Utama ala TradingView Dark Mode
+        const chartContainer = document.getElementById('chart-container');
+        const chart = LightweightCharts.createChart(chartContainer, {
+            layout: { backgroundColor: '#131722', textColor: '#d1d4dc' },
+            grid: { vertLines: { color: '#2a2e39' }, horzLines: { color: '#2a2e39' } },
+            crosshair: { mode: LightweightCharts.CrosshairMode.Normal },
+            rightPriceScale: { borderColor: '#2a2e39' },
+            timeScale: { borderColor: '#2a2e39', timeVisible: true }
+        });
+
+        // 2. Buat Series (Candlestick + Indikator) TANPA BATASAN
+        const candleSeries = chart.addCandlestickSeries({
+            upColor: '#26a69a', downColor: '#ef5350', borderVisible: false,
+            wickUpColor: '#26a69a', wickDownColor: '#ef5350'
+        });
+
+        // Menambahkan Indikator Overlay sebanyak apa pun tanpa batasan
+        const ma20Series = chart.addLineSeries({ color: '#ff9800', lineWidth: 1.5, title: 'MA 20' });
+        const ma50Series = chart.addLineSeries({ color: '#2196f3', lineWidth: 1.5, title: 'MA 50' });
+        const ma200Series = chart.addLineSeries({ color: '#e91e63', lineWidth: 1.5, title: 'MA 200' });
+        const bbUpperSeries = chart.addLineSeries({ color: '#4caf50', lineWidth: 1, lineStyle: 1, title: 'BB Upper' });
+        const bbLowerSeries = chart.addLineSeries({ color: '#4caf50', lineWidth: 1, lineStyle: 1, title: 'BB Lower' });
+
+        // 3. Inisialisasi Panel Independen untuk Osilator RSI
+        const rsiContainer = document.getElementById('rsi-container');
+        const rsiChart = LightweightCharts.createChart(rsiContainer, {
+            layout: { backgroundColor: '#131722', textColor: '#d1d4dc' },
+            grid: { vertLines: { color: '#2a2e39' }, horzLines: { color: '#2a2e39' } },
+            timeScale: { visible: false } // Sembunyikan waktu karena sinkron dengan atas
+        });
+        const rsiSeries = rsiChart.addLineSeries({ color: '#9c27b0', lineWidth: 1.5, title: 'RSI (14)' });
+
+        // Sinkronisasi geser sumbu waktu antara chart utama dan rsi
+        chart.timeScale().subscribeVisibleTimeRangeChange(range => {
+            rsiChart.timeScale().setVisibleRange(range);
+        });
+
+        // 4. Kalkulator Matematika Indikator (Dihitung lokal di Browser)
+        function calculateSMA(data, period) {
+            let result = [];
+            for (let i = 0; i < data.length; i++) {
+                if (i < period - 1) continue;
+                let sum = 0;
+                for (let j = 0; j < period; j++) { sum += data[i - j].close; }
+                result.push({ time: data[i].time, value: sum / period });
+            }
+            return result;
+        }
+
+        function calculateBollingerBands(data, period) {
+            let upperBand = [], lowerBand = [];
+            for (let i = 0; i < data.length; i++) {
+                if (i < period - 1) continue;
+                let sum = 0;
+                for (let j = 0; j < period; j++) { sum += data[i - j].close; }
+                let mean = sum / period;
+                
+                let variance = 0;
+                for (let j = 0; j < period; j++) { variance += Math.pow(data[i - j].close - mean, 2); }
+                let stdDev = Math.sqrt(variance / period);
+                
+                upperBand.push({ time: data[i].time, value: mean + (2 * stdDev) });
+                lowerBand.push({ time: data[i].time, value: mean - (2 * stdDev) });
+            }
+            return { upper: upperBand, lower: lowerBand };
+        }
+
+        function calculateRSI(data, period = 14) {
+            let rsiValues = [];
+            let gains = 0, losses = 0;
+            for (let i = 1; i < data.length; i++) {
+                let diff = data[i].close - data[i - 1].close;
+                if (i <= period) {
+                    if (diff > 0) gains += diff; else losses -= diff;
+                    if (i === period) {
+                        let avgGain = gains / period; let avgLoss = losses / period;
+                        let rs = avgLoss === 0 ? 100 : avgGain / avgLoss;
+                        rsiValues.push({ time: data[i].time, value: 100 - (100 / (1 + rs)) });
+                    }
+                } else {
+                    let avgGain = (gains * (period - 1) + (diff > 0 ? diff : 0)) / period;
+                    let avgLoss = (losses * (period - 1) + (diff < 0 ? -diff : 0)) / period;
+                    gains = avgGain; losses = avgLoss;
+                    let rs = avgLoss === 0 ? 100 : avgGain / avgLoss;
+                    rsiValues.push({ time: data[i].time, value: 100 - (100 / (1 + rs)) });
+                }
+            }
+            return rsiValues;
+        }
+
+        // 5. Ambil Data Pasar via Jalur Publik Bebas Blokir (CryptoCompare API)
+        async function loadMarketData(coin) {
+            const response = await fetch(`https://cryptocompare.com{coin}&tsym=USDT&limit=200`);
+            const json = await response.json();
+            const rawData = json.Data.Data;
+
+            // Format ke struktur data Lightweight Charts
+            const formattedData = rawData.map(d => ({
+                time: d.time, open: d.open, high: d.high, low: d.low, close: d.close
+            }));
+
+            // Tampilkan Data Candlestick
+            candleSeries.setData(formattedData);
+
+            // Hitung dan Tampilkan Semua Indikator Sekaligus Tanpa Limit
+            ma20Series.setData(calculateSMA(formattedData, 20));
+            ma50Series.setData(calculateSMA(formattedData, 50));
+            ma200Series.setData(calculateSMA(formattedData, 200));
+            
+            const bb = calculateBollingerBands(formattedData, 20);
+            bbUpperSeries.setData(bb.upper);
+            bbLowerSeries.setData(bb.lower);
+
+            rsiSeries.setData(calculateRSI(formattedData, 14));
+        }
+
+        // 6. Kontrol Navigasi & Event Interface (Sembunyikan/Tampilkan Indikator)
+        document.getElementById('coinSelect').addEventListener('change', (e) => loadMarketData(e.target.value));
+        
+        document.getElementById('toggleMA20').addEventListener('change', e => ma20Series.applyOptions({ visible: e.target.checked }));
+        document.getElementById('toggleMA50').addEventListener('change', e => ma50Series.applyOptions({ visible: e.target.checked }));
+        document.getElementById('toggleMA200').addEventListener('change', e => ma200Series.applyOptions({ visible: e.target.checked }));
+        document.getElementById('toggleBB').addEventListener('change', e => {
+            bbUpperSeries.applyOptions({ visible: e.target.checked });
+            bbLowerSeries.applyOptions({ visible: e.target.checked });
+        });
+        document.getElementById('toggleRSI').addEventListener('change', e => {
+            if(e.target.checked) {
+                rsiContainer.style.display = 'block';
+                chartContainer.style.height = 'calc(100vh - 220px)';
+            } else {
+                rsiContainer.style.display = 'none';
+                chartContainer.style.height = 'calc(100vh - 70px)';
+            }
+            chart.resize(chartContainer.clientWidth, chartContainer.clientHeight);
+            rsiChart.resize(rsiContainer.clientWidth, rsiContainer.clientHeight);
+        });
+
+        // Muat data awal saat halaman dibuka
+        loadMarketData('BTCUSDT');
+        
+        // Atur ukuran chart otomatis responsif layar HP/Laptop
+        window.addEventListener('resize', () => {
+            chart.resize(chartContainer.clientWidth, chartContainer.clientHeight);
+            rsiChart.resize(rsiContainer.clientWidth, rsiContainer.clientHeight);
+        });
+    </script>
+</body>
+</html>
