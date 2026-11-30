@@ -66,7 +66,7 @@
     <div class="tv-dashboard">
         <!-- Navigasi Kontrol Atas -->
         <div class="tv-navbar">
-            <span class="tv-brand">📊 MULTI_AXIS PRO</span>
+            <span class="tv-brand">📊 MULTI_CHART PRO</span>
             
             <!-- Pilihan Cepat Kripto & Saham -->
             <select id="assetSelect">
@@ -100,9 +100,9 @@
             </select>
         </div>
 
-        <!-- Area Workspace Jalur Enkripsi Lokal Browser -->
+        <!-- Area Workspace Grafik -->
         <div class="tv-chart-container" id="chartBox">
-            <!-- Pemuatan massal indikator tanpa batas lewat atribut 'studies' -->
+            <!-- Elemen dibiarkan bersih dari parameter studies HTML agar tidak crash -->
             <tv-advanced-chart 
                 id="myTvChart"
                 symbol="BINANCE:BTCUSDT" 
@@ -111,7 +111,6 @@
                 timezone="Asia/Jakarta"
                 locale="id"
                 allow-symbol-change="true"
-                studies='["MASimple@tv-basicstudies", "RSI@tv-basicstudies", "MACD@tv-basicstudies", "StochasticRSI@tv-basicstudies", "BB@tv-basicstudies"]'
                 style="height: 100%; width: 100%;">
             </tv-advanced-chart>
         </div>
@@ -122,13 +121,24 @@
         const timeframeSelect = document.getElementById('timeframeSelect');
         const chartBox = document.getElementById('chartBox');
 
-        // Fungsi rekonstruksi komponen chart secara aman
+        // Daftar indikator yang ingin dimasukkan secara massal tanpa batas akun gratisan
+        const daftarIndikator = [
+            "MASimple@tv-basicstudies",      // Moving Average (Garis MA)
+            "RSI@tv-basicstudies",           // Relative Strength Index
+            "MACD@tv-basicstudies",          // MACD
+            "StochasticRSI@tv-basicstudies", // Stochastic RSI
+            "BB@tv-basicstudies"             // Bollinger Bands
+        ];
+
+        // Fungsi rekonstruksi komponen chart menggunakan metode JavaScript Property (Aman dari Bug Tanda Kutip)
         function updateChart() {
             const selectedAsset = assetSelect.value;
             const selectedTf = timeframeSelect.value;
 
+            // Bersihkan sisa chart lama
             chartBox.innerHTML = "";
 
+            // Buat elemen baru lewat DOM JavaScript murni
             const newChart = document.createElement('tv-advanced-chart');
             newChart.setAttribute('symbol', selectedAsset);
             newChart.setAttribute('interval', selectedTf);
@@ -137,8 +147,8 @@
             newChart.setAttribute('locale', 'id');
             newChart.setAttribute('allow-symbol-change', 'true');
             
-            // Anda bisa menambah/mengurangi daftar indikator default di dalam array JSON string ini
-            newChart.setAttribute('studies', '["MASimple@tv-basicstudies", "RSI@tv-basicstudies", "MACD@tv-basicstudies", "StochasticRSI@tv-basicstudies", "BB@tv-basicstudies"]');
+            // Mengirimkan array indikator langsung sebagai Properti Objek (Bukan String HTML)
+            newChart.studies = daftarIndikator;
             
             newChart.style.height = '100%';
             newChart.style.width = '100%';
@@ -146,6 +156,10 @@
             chartBox.appendChild(newChart);
         }
 
+        // Jalankan injeksi properti indikator pada chart pertama saat halaman pertama kali dibuka
+        document.getElementById('myTvChart').studies = daftarIndikator;
+
+        // Hubungkan kontrol menu atas ke fungsi pembaru
         assetSelect.addEventListener('change', updateChart);
         timeframeSelect.addEventListener('change', updateChart);
     </script>
