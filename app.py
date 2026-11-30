@@ -1,60 +1,56 @@
 import streamlit as st
 import streamlit.components.v1 as components
 
-# Konfigurasi Halaman Dashboard
+# 1. Konfigurasi Halaman Dasar
 st.set_page_config(layout="wide", page_title="My Personal TradingView Pro")
 
 st.markdown("""
     <style>
     .main { background-color: #131722; color: #ffffff; }
-    h1 { color: #fcd535 !important; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+    h1 { color: #fcd535 !important; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
     </style>
 """, unsafe_allow_html=True)
 
-st.title("📊 My Personal TradingView Pro (Cloud Version)")
-st.write("Grafik charting profesional multi-aset terhubung langsung ke data pasar global tanpa menggunakan kuota server.")
+st.title("📊 My Personal TradingView Pro (Cloud Native)")
+st.write("Grafik profesional terhubung langsung ke data pasar global tanpa batas kuota server cloud.")
 
-# Pilihan Aset oleh Pengguna melalui Sidebar Streamlit
+# 2. Pilihan Aset oleh Pengguna melalui Sidebar Streamlit
 st.sidebar.header("🎯 Pengaturan Aset")
 asset = st.sidebar.selectbox(
     "Pilih Pasangan Aset",
-    ["BINANCE:BTCUSDT", "BINANCE:ETHUSDT", "BINANCE:SOLUSDT", "FX:EURUSD", "COINBASE:ETHUSD"],
+    ["BINANCE:BTCUSDT", "BINANCE:ETHUSDT", "BINANCE:SOLUSDT", "BINANCE:BNBUSDT", "FX:EURUSD"],
     index=0
 )
-timeframe = st.sidebar.selectbox("Timeframe Dasar", ["1", "3", "5", "15", "30", "60", "D", "W"], index=6)
+timeframe = st.sidebar.selectbox("Timeframe", ["1", "5", "15", "60", "D", "W"], index=4)
 theme = st.sidebar.selectbox("Tema Visual", ["dark", "light"], index=0)
 
-# Widget Integrasi Mesin TradingView Resmi (Advanced Chart Widget)
+# 3. Struktur HTML5 Web Component Resmi Terbaru (Anti-Blokir Cloud)
 tradingview_widget_html = f"""
-<div class="tradingview-widget-container" style="height:100%;width:100%">
-  <div id="tradingview_advanced_chart" style="height:calc(100% - 20px);width:100%"></div>
-  <script type="text/javascript" src="https://tradingview.com"></script>
-  <script type="text/javascript">
-  new TradingView.widget({{
-    "width": "100%",
-    "height": 610,
-    "symbol": "{asset}",
-    "interval": "{timeframe}",
-    "timezone": "Etc/UTC",
-    "theme": "{theme}",
-    "style": "1",
-    "locale": "id",
-    "enable_publishing": false,
-    "hide_side_toolbar": false,
-    "allow_symbol_change": true,
-    "calendar": true,
-    "studies": [
-      "MASimple@tv-basicstudies",
-      "RSI@tv-basicstudies",
-      "StochasticRSI@tv-basicstudies"
-    ],
-    "container_id": "tradingview_advanced_chart"
-  }});
-  </script>
-</div>
+<!DOCTYPE html>
+<html>
+<head>
+    <style>
+        html, body {{ margin: 0; padding: 0; height: 100%; width: 100%; background-color: #131722; overflow: hidden; }}
+    </style>
+    <!-- Memuat Script Web Component Terbaru dari TradingView -->
+    <script type="module" src="https://widgets.tradingview-widget.com/w/en/tv-advanced-chart.js"></script>
+</head>
+<body>
+    <!-- Menyuntikkan Tag Grafik Lintas Batas Aman -->
+    <tv-advanced-chart 
+        symbol="{asset}" 
+        interval="{timeframe}" 
+        theme="{theme}" 
+        timezone="Etc/UTC"
+        locale="en"
+        allow-symbol-change="true"
+        style="height: 100%; width: 100%;">
+    </tv-advanced-chart>
+</body>
+</html>
 """
 
-# Jalankan Komponen HTML ke Dalam Aplikasi Cloud Streamlit
-components.html(tradingview_widget_html, height=620, scrolling=False)
+# 4. Jalankan Komponen HTML ke Dalam Aplikasi Cloud Streamlit dengan sandbox aman
+components.html(tradingview_widget_html, height=650, scrolling=False)
 
-st.info("💡 Hubungkan perangkat Anda ke jaringan internet yang stabil untuk visualisasi pergerakan harga per milidetik yang lancar.")
+st.info("💡 Grafik di atas mendukung penuh drag-and-drop, zoom in/out, penggantian indikator teknikal, serta penggantian simbol aset langsung di dalam layar.")
