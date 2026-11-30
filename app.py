@@ -2,8 +2,7 @@ import streamlit as st
 import pandas as pd
 import plotly.graph_objects as gr
 from plotly.subplots import make_subplots
-import urllib.request
-import json
+import requests
 import time
 
 # Pustaka analisis teknikal
@@ -24,17 +23,17 @@ st.markdown("""
     </style>
 """, unsafe_allow_html=True)
 
-st.title("⚡ My Personal TradingView (Cloud v2)")
+st.title("⚡ My Personal TradingView (Cloud Native)")
 
 # 2. Sidebar Kontrol Pasar
 st.sidebar.header("🎯 Kontrol Pasar")
-coin = st.sidebar.selectbox("Pilih Koin", ["BTC-USD", "ETH-USD", "BNB-USD", "SOL-USD", "ADA-USD"], index=0)
-interval = st.sidebar.selectbox("Timeframe Candle", ["1m", "5m", "15m", "1h", "1d"], index=0)
+coin_choice = st.sidebar.selectbox("Pilih Koin", ["bitcoin", "ethereum", "binancecoin", "solana", "cardano"], index=0)
+days_choice = st.sidebar.selectbox("Rentang Data Historis", ["1", "7", "30", "90"], index=0)
 
 # Pilihan Indikator Lengkap
 st.sidebar.subheader("📈 Indikator Overlay")
 show_ma = st.sidebar.checkbox("Moving Average (MA)", value=True)
-ma_period = st.sidebar.slider("Periode MA", 5, 200, 20)
+ma_period = st.sidebar.slider("Periode MA", 5, 100, 20)
 
 show_bb = st.sidebar.checkbox("Bollinger Bands (BB)", value=False)
 bb_period = st.sidebar.slider("Periode BB", 5, 50, 20)
@@ -42,43 +41,27 @@ bb_period = st.sidebar.slider("Periode BB", 5, 50, 20)
 st.sidebar.subheader("📉 Indikator Osilator")
 oscillator = st.sidebar.selectbox("Pilih Osilator", ["RSI", "MACD", "None"], index=0)
 
-# 3. Fungsi Pengambil Data Menggunakan Jalur Utama Yahoo Finance (Bebas Blokir)
-def fetch_yf_data(symbol, interval_type):
-    # Menentukan range data berdasarkan interval agar load cepat
-    period_map = {"1m": "1d", "5m": "1d", "15m": "1d", "1h": "7d", "1d": "60d"}
-    period = period_map.get(interval_type, "1d")
-    
-    url = f"https://yahoo.com{symbol}?range={period}&interval={interval_type}"
-    
+# 3. Fungsi Pengambil Data Menggunakan Jalur Publik API CoinGecko (Bebas Blokir Server Cloud)
+def fetch_coingecko_ohlc(coin_id, days):
+    url = f"https://coingecko.com{coin_id}/ohlc"
+    params = {"vs_currency": "usd", "days": days}
     try:
-        req = urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0'})
-        with urllib.request.urlopen(req) as response:
-            res_data = json.loads(response.read().decode())
-            
-        result = res_data["chart"]["result"][0]
-        timestamps = result["timestamp"]
-        indicators = result["indicators"]["quote"][0]
+        response = requests.get(url, params=params, headers={'User-Agent': 'Mozilla/5.0'})
+        data = response.json()
         
-        df = pd.DataFrame({
-            "Open_time": pd.to_datetime(timestamps, unit='s'),
-            "Open": indicators["open"],
-            "High": indicators["high"],
-            "Low": indicators["low"],
-            "Close": indicators["close"],
-            "Volume": indicators["volume"]
-        })
-        
-        # Bersihkan data kosong
-        df.dropna(subset=["Close"], inplace=True)
-        df.set_index("Open_time", inplace=True)
+        # Susun ke dalam DataFrame pandas
+        df = pd.DataFrame(data, columns=['Timestamp', 'Open', 'High', 'Low', 'Close'])
+        df['Open_time'] = pd.to_datetime(df['Timestamp'], unit='ms')
+        df.set_index('Open_time', inplace=True)
+        df.drop(columns=['Timestamp'], inplace=True)
         return df
     except Exception as e:
         return pd.DataFrame()
 
-# 4. PEMBUNGKUS FRAGMENT: Refresh data otomatis tanpa membuat browser lag/hang
-@st.fragment(run_every=2)
+# 4. PEMBUNGKUS FRAGMENT: Auto-refresh data grafik tiap 5 detik secara aman
+@st.fragment(run_every=5)
 def render_live_chart():
-    df = fetch_yf_data(coin, interval)
+    df = fetch_coingecko_ohlc(coin_choice, days_choice)
 
     if not df.empty:
         # Kalkulasi Indikator Teknikal
@@ -110,7 +93,7 @@ def render_live_chart():
         # Panel Atas: Candlestick Utama
         fig.add_trace(gr.Candlestick(
             x=df.index, open=df['Open'], high=df['High'], low=df['Low'], close=df['Close'],
-            name=f"{coin}", increasing_line_color='#0ecb81', decreasing_line_color='#f6465d',
+            name=f"{coin_choice.upper()}/USD", increasing_line_color='#0ecb81', decreasing_line_color='#f6465d',
             increasing_fillcolor='#0ecb81', decreasing_fillcolor='#f6465d'
         ), row=1, col=1)
 
@@ -133,7 +116,7 @@ def render_live_chart():
         # Konfigurasi Tampilan layout TradingView
         harga_terakhir = df['Close'].iloc[-1]
         fig.update_layout(
-            title=f"Grafik Live: {coin} ({interval}) - LIVE PRICE: ${harga_terakhir:,.2f}",
+            title=f"Grafik Live: {coin_choice.upper()}/USD (Data {days_choice} Hari Terakhir) - LIVE PRICE: ${harga_terakhir:,.2f}",
             template="plotly_dark",
             xaxis_rangeslider_visible=False,
             height=620,
@@ -151,12 +134,11 @@ def render_live_chart():
         perubahan_harga = df['Close'].iloc[-1] - df['Open'].iloc[-1]
         persen_perubahan = (perubahan_harga / df['Open'].iloc[-1]) * 100
 
-        col1, col2, col3 = st.columns(3)
+        col1, col2 = st.columns(2)
         col1.metric("Harga Live Terakhir", f"${harga_terakhir:,.2f}")
         col2.metric("Perubahan Lilin Ini", f"${perubahan_harga:+,.2f}", f"{persen_perubahan:+.2f}%")
-        col3.metric("Volume Pasar", f"{df['Volume'].iloc[-1]:,.2f}")
     else:
-        st.error("Sedang mencoba menyambungkan ulang jaringan ke pasar global...")
+        st.error("Sedang menyinkronkan ulang data pasar dari jaringan awan aman...")
 
 # Panggil fungsi grafik live
 render_live_chart()
