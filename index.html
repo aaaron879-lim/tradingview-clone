@@ -3,308 +3,51 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>TradingView Pro Clone - Streaming WebSocket</title>
-    <!-- Memuat Library Grafik Resmi TradingView Lightweight Charts -->
-    <script src="https://unpkg.com"></script>
+    <title>My Premium TradingView Platform</title>
     <style>
-        :root {
-            --bg-main: #131722;
-            --bg-sidebar: #1c2030;
-            --border-color: #2a2e39;
-            --text-color: #d1d4dc;
-            --active-color: #2962ff;
+        html, body {
+            margin: 0;
+            padding: 0;
+            height: 100%;
+            width: 100%;
+            background-color: #131722;
+            overflow: hidden;
         }
-        body { margin: 0; padding: 0; background-color: var(--bg-main); color: #ffffff; font-family: -apple-system, BlinkMacSystemFont, sans-serif; overflow: hidden; }
-        
-        /* Layout Grid Utama ala TradingView */
-        .tv-layout {
-            display: grid;
-            grid-template-rows: 45px 1fr;
-            grid-template-columns: 50px 1fr 240px;
+        .tradingview-widget-container {
             height: 100vh;
             width: 100vw;
         }
-
-        /* Top Bar Kontrol */
-        .tv-topbar {
-            grid-row: 1;
-            grid-column: 1 / span 3;
-            background-color: var(--bg-sidebar);
-            border-bottom: 1px solid var(--border-color);
-            display: flex;
-            align-items: center;
-            padding: 0 10px;
-            gap: 15px;
-            z-index: 10;
-        }
-        .tv-logo { font-weight: bold; color: #2962ff; font-size: 16px; margin-right: 10px; }
-        select, button { 
-            background: #2a2e39; color: white; border: 1px solid var(--border-color); 
-            padding: 5px 10px; border-radius: 4px; cursor: pointer; font-size: 13px;
-        }
-        select:hover, button:hover { background: #363a45; }
-
-        /* Left Toolbar (Alat Gambar Semu) */
-        .tv-leftbar {
-            grid-row: 2;
-            grid-column: 1;
-            background-color: var(--bg-sidebar);
-            border-right: 1px solid var(--border-color);
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            padding-top: 10px;
-            gap: 15px;
-        }
-        .tv-tool-btn {
-            background: none; border: none; color: #848e9c; font-size: 18px; cursor: pointer; padding: 8px; width: 100%; text-align: center;
-        }
-        .tv-tool-btn:hover { color: white; background: #2a2e39; }
-
-        /* Main Chart Area (Tengah) */
-        .tv-chart-area {
-            grid-row: 2;
-            grid-column: 2;
-            display: flex;
-            flex-direction: column;
-            position: relative;
-        }
-        #chart-container { flex: 1; width: 100%; position: relative; }
-        #rsi-container { height: 160px; width: 100%; background: var(--bg-main); border-top: 1px solid var(--border-color); display: none; }
-
-        /* Right Sidebar (Watchlist & Indicators Panel) */
-        .tv-rightbar {
-            grid-row: 2;
-            grid-column: 3;
-            background-color: var(--bg-sidebar);
-            border-left: 1px solid var(--border-color);
-            padding: 15px;
-            display: flex;
-            flex-direction: column;
-            gap: 15px;
-        }
-        .watchlist-title { font-size: 14px; font-weight: bold; color: #848e9c; border-bottom: 1px solid var(--border-color); padding-bottom: 8px; }
-        .indicator-list { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
-        .indicator-item { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-color); }
-        .indicator-item input[type="checkbox"] { accent-color: var(--active-color); }
-        
-        #status-box { font-size: 12px; color: #0ecb81; padding: 5px; background: #1c2030; border-radius: 4px; text-align: center; }
     </style>
 </head>
 <body>
 
-    <div class="tv-layout">
-        <!-- Top Control Bar -->
-        <div class="tv-topbar">
-            <span class="tv-logo">📈 TV_PRO</span>
-            <select id="coinSelect">
-                <option value="btcusdt">BTCUSDT (Bitcoin)</option>
-                <option value="ethusdt">ETHUSDT (Ethereum)</option>
-                <option value="solusdt">SOLUSDT (Solana)</option>
-                <option value="bnbusdt">BNBUSDT (Binance Coin)</option>
-            </select>
-            <select id="tfSelect">
-                <option value="1m" selected>1 Menit</option>
-                <option value="5m">5 Menit</option>
-                <option value="1h">1 Jam</option>
-            </select>
-            <div id="status-box">Menghubungkan Stream...</div>
-        </div>
-
-        <!-- Left Toolbar -->
-        <div class="tv-leftbar">
-            <div class="tv-tool-btn" title="Kursor">✛</div>
-            <div class="tv-tool-btn" title="Garis Tren">╱</div>
-            <div class="tv-tool-btn" title="Fibonacci">☰</div>
-            <div class="tv-tool-btn" title="Teks">T</div>
-            <div class="tv-tool-btn" title="Pengukur">📏</div>
-        </div>
-
-        <!-- Central Chart Workspace -->
-        <div class="tv-chart-area">
-            <div id="chart-container"></div>
-            <div id="rsi-container"></div>
-        </div>
-
-        <!-- Right Sidebar (Indicators Panel) -->
-        <div class="tv-rightbar">
-            <div class="watchlist-title">Indikator (Tanpa Batasan)</div>
-            <div class="indicator-list">
-                <div class="indicator-item"><label><input type="checkbox" id="toggleMA20" checked> MA 20 (Kuning)</label></div>
-                <div class="indicator-item"><label><input type="checkbox" id="toggleMA50" checked> MA 50 (Biru)</label></div>
-                <div class="indicator-item"><label><input type="checkbox" id="toggleBB" checked> Bollinger Bands</label></div>
-                <div class="indicator-item"><label><input type="checkbox" id="toggleRSI" checked> Panel RSI Bawah</label></div>
-            </div>
-        </div>
+    <!-- Kotak Tempat Widget TradingView Profesional Diletakkan -->
+    <div class="tradingview-widget-container">
+        <div id="tradingview_advanced_chart" style="height: 100%; width: 100%;"></div>
+        
+        <!-- Memuat Script Library Utama Resmi TradingView -->
+        <script type="text/javascript" src="https://tradingview.com"></script>
+        <script type="text/javascript">
+        new TradingView.widget({
+            "autosize": true,
+            "symbol": "BINANCE:BTCUSDT",
+            "interval": "60",
+            "timezone": "Asia/Jakarta",
+            "theme": "dark",
+            "style": "1",
+            "locale": "id",
+            "enable_publishing": false,
+            "allow_symbol_change": true,
+            "container_id": "tradingview_advanced_chart",
+            "hide_side_toolbar": false, // Memunculkan semua ALAT GAMBAR di kiri
+            "studies": [
+                "MASimple@tv-basicstudies", // Indikator MA
+                "RSI@tv-basicstudies",      // Indikator RSI
+                "MACD@tv-basicstudies"      // Indikator MACD
+            ]
+        });
+        </script>
     </div>
 
-    <script>
-        // 1. Inisialisasi Grafik Utama
-        const chartContainer = document.getElementById('chart-container');
-        const chart = LightweightCharts.createChart(chartContainer, {
-            layout: { backgroundColor: '#131722', textColor: '#d1d4dc', fontSize: 12 },
-            grid: { vertLines: { color: '#1f222d' }, horzLines: { color: '#1f222d' } },
-            crosshair: { mode: LightweightCharts.CrosshairMode.Normal },
-            rightPriceScale: { borderColor: '#2a2e39', scaleMargins: { top: 0.1, bottom: 0.2 } },
-            timeScale: { borderColor: '#2a2e39', timeVisible: true }
-        });
-
-        const candleSeries = chart.addCandlestickSeries({
-            upColor: '#0ecb81', downColor: '#f6465d', borderVisible: false,
-            wickUpColor: '#0ecb81', wickDownColor: '#f6465d'
-        });
-
-        const ma20Series = chart.addLineSeries({ color: '#fcd535', lineWidth: 1.5, title: 'MA 20' });
-        const ma50Series = chart.addLineSeries({ color: '#2196f3', lineWidth: 1.5, title: 'MA 50' });
-        const bbUpperSeries = chart.addLineSeries({ color: '#4caf50', lineWidth: 1, lineStyle: 2, title: 'BB Upper' });
-        const bbLowerSeries = chart.addLineSeries({ color: '#4caf50', lineWidth: 1, lineStyle: 2, title: 'BB Lower' });
-
-        // 2. Inisialisasi Sub-Panel Independen untuk RSI
-        const rsiContainer = document.getElementById('rsi-container');
-        const rsiChart = LightweightCharts.createChart(rsiContainer, {
-            layout: { backgroundColor: '#131722', textColor: '#d1d4dc', fontSize: 11 },
-            grid: { vertLines: { color: '#1f222d' }, horzLines: { color: '#1f222d' } },
-            rightPriceScale: { borderColor: '#2a2e39', scaleMargins: { top: 0.1, bottom: 0.1 } },
-            timeScale: { visible: false } 
-        });
-        const rsiSeries = rsiChart.addLineSeries({ color: '#b72ea2', lineWidth: 1.5, title: 'RSI (14)' });
-
-        chart.timeScale().subscribeVisibleTimeRangeChange(range => {
-            rsiChart.timeScale().setVisibleRange(range);
-        });
-
-        // 3. Penyimpanan Data Lokal untuk Menghitung Indikator secara Real-Time
-        let klineDataBuffer = [];
-
-        function calculateLiveSMA(period) {
-            if (klineDataBuffer.length < period) return [];
-            let result = [];
-            for (let i = 0; i < klineDataBuffer.length; i++) {
-                if (i < period - 1) continue;
-                let sum = 0;
-                for (let j = 0; j < period; j++) { sum += klineDataBuffer[i - j].close; }
-                result.push({ time: klineDataBuffer[i].time, value: sum / period });
-            }
-            return result;
-        }
-
-        function calculateLiveBB(period) {
-            if (klineDataBuffer.length < period) return { upper: [], lower: [] };
-            let upperBand = [], lowerBand = [];
-            for (let i = 0; i < klineDataBuffer.length; i++) {
-                if (i < period - 1) continue;
-                let sum = 0;
-                for (let j = 0; j < period; j++) { sum += klineDataBuffer[i - j].close; }
-                let mean = sum / period;
-                let variance = 0;
-                for (let j = 0; j < period; j++) { variance += Math.pow(klineDataBuffer[i - j].close - mean, 2); }
-                let stdDev = Math.sqrt(variance / period);
-                upperBand.push({ time: klineDataBuffer[i].time, value: mean + (2 * stdDev) });
-                lowerBand.push({ time: klineDataBuffer[i].time, value: mean - (2 * stdDev) });
-            }
-            return { upper: upperBand, lower: lowerBand };
-        }
-
-        function calculateLiveRSI(period = 14) {
-            if (klineDataBuffer.length < period) return [];
-            let rsiValues = [];
-            let gains = 0, losses = 0;
-            for (let i = 1; i < klineDataBuffer.length; i++) {
-                let diff = klineDataBuffer[i].close - klineDataBuffer[i - 1].close;
-                if (i <= period) {
-                    if (diff > 0) gains += diff; else losses -= diff;
-                    if (i === period) {
-let avgGain = gains / period; let avgLoss = losses / period;
-let rs = avgLoss === 0 ? 100 : avgGain / avgLoss;
-rsiValues.push({ time: klineDataBuffer[i].time, value: 100 - (100 / (1 + rs)) });
-}
-} else {
-let avgGain = (gains * (period - 1) + (diff > 0 ? diff : 0)) / period;
-let avgLoss = (losses * (period - 1) + (diff < 0 ? -diff : 0)) / period;
-gains = avgGain; losses = avgLoss;
-let rs = avgLoss === 0 ? 100 : avgGain / avgLoss;
-rsiValues.push({ time: klineDataBuffer[i].time, value: 100 - (100 / (1 + rs)) });
-}
-}
-return rsiValues;
-}
-function refreshAllIndicators() {
-ma20Series.setData(calculateLiveSMA(20));
-ma50Series.setData(calculateLiveSMA(50));
-const bb = calculateLiveBB(20);
-bbUpperSeries.setData(bb.upper);
-bbLowerSeries.setData(bb.lower);
-rsiSeries.setData(calculateLiveRSI(14));
-}
-// 4. KONEKSI UTAMA: Menggunakan Jalur Live WebSocket Binance (Anti-CORS / Anti-Blokir)
-let ws = null;
-function connectLiveStream() {
-if (ws) { ws.close(); }
-const coin = document.getElementById('coinSelect').value;
-const tf = document.getElementById('tfSelect').value;
-const statusBox = document.getElementById('status-box');
-statusBox.innerText = "Menghubungkan...";
-statusBox.style.color = "#ff9800";
-klineDataBuffer = []; // Reset penampung data lama
-candleSeries.setData([]);
-// Mengaktifkan stream websocket Binance publik untuk charting live
-ws = new WebSocket(wss://://binance.com{coin}@kline_${tf});
-ws.onmessage = (event) => {
-const message = JSON.parse(event.data);
-const kline = message.k;
-// Konversi data OHLC Binance ke format Lightweight Charts
-const candleObj = {
-time: kline.t / 1000, // Konversi milidetik ke detik
-open: parseFloat(kline.o),
-high: parseFloat(kline.h),
-low: parseFloat(kline.l),
-close: parseFloat(kline.c)
-};
-// Perbarui grafik candlestick utama secara real-time
-candleSeries.update(candleObj);
-statusBox.innerText = LIVE: $${candleObj.close.toLocaleString()};
-statusBox.style.color = "#0ecb81";
-// Kelola susunan array buffer lokal
-const lastElement = klineDataBuffer[klineDataBuffer.length - 1];
-if (lastElement && lastElement.time === candleObj.time) {
-klineDataBuffer[klineDataBuffer.length - 1] = candleObj; // Update lilin berjalan
-} else {
-klineDataBuffer.push(candleObj); // Tambahkan jika masuk menit baru
-}
-// Batasi memori data buffer agar tidak memberatkan browser HP
-if (klineDataBuffer.length > 500) { klineDataBuffer.shift(); }
-// Hitung ulang seluruh indikator teknikal dari memori browser lokal
-refreshAllIndicators();
-};
-ws.onerror = () => {
-statusBox.innerText = "Koneksi Gagal";
-statusBox.style.color = "#f6465d";
-};
-}
-// 5. Pengendali Antarmuka Panel Kontrol Samping & Atas
-document.getElementById('coinSelect').addEventListener('change', connectLiveStream);
-document.getElementById('tfSelect').addEventListener('change', connectLiveStream);
-document.getElementById('toggleMA20').addEventListener('change', e => ma20Series.applyOptions({ visible: e.target.checked }));
-document.getElementById('toggleMA50').addEventListener('change', e => ma50Series.applyOptions({ visible: e.target.checked }));
-document.getElementById('toggleBB').addEventListener('change', e => {
-bbUpperSeries.applyOptions({ visible: e.target.checked });
-bbLowerSeries.applyOptions({ visible: e.target.checked });
-});
-const toggleRSI = document.getElementById('toggleRSI');
-function handleRSIView() {
-if(toggleRSI.checked) {
-rsiContainer.style.display = 'block';
-} else {
-rsiContainer.style.display = 'none';
-}
-chart.resize(chartContainer.clientWidth, chartContainer.clientHeight);
-rsiChart.resize(rsiContainer.clientWidth, rsiContainer.clientHeight);
-}
-toggleRSI.addEventListener('change', handleRSIView);
-// Jalankan program awal
-connectLiveStream();
-handleRSIView();
-window.addEventListener('resize', () => {
-chart.resize(chartContainer.clientWidth, chartContainer.clientHeight);
-rsiChart.resize(rsiContainer.clientWidth, rsiContainer.clientHeight);
-});
+</body>
+</html>
