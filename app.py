@@ -1,12 +1,18 @@
 import streamlit as st
 import pandas as pd
-import pandas_ta as ta
 import plotly.graph_objects as gr
 from plotly.subplots import make_subplots
 import requests
 import time
 
-# 1. Konfigurasi Tema Dark Mode Premium ala Binance/TradingView
+# Import pustaka analisis teknikal baru
+import ta
+from ta.trend import SMAIndicator
+from ta.volatility import BollingerBands
+from ta.momentum import RSIIndicator
+from ta.trend import MACD
+
+# 1. Konfigurasi Tema Dark Mode Premium
 st.set_page_config(layout="wide", page_title="Binance Live Charting Pro")
 st.markdown("""
     <style>
@@ -41,7 +47,7 @@ bb_period = st.sidebar.slider("Periode BB", 5, 50, 20)
 st.sidebar.subheader("📉 Indikator Osilator")
 oscillator = st.sidebar.selectbox("Pilih Osilator", ["RSI", "MACD", "None"], index=0)
 
-# 3. Fungsi Mengambil Data Langsung dari API Binance (Tanpa Delay)
+# 3. Fungsi Mengambil Data Langsung dari API Binance
 def fetch_binance_live(symbol, timeframe, limit):
     url = f"https://binance.com"
     params = {"symbol": symbol, "interval": timeframe, "limit": limit}
@@ -69,18 +75,20 @@ def fetch_binance_live(symbol, timeframe, limit):
 df = fetch_binance_live(coin, interval, limit_data)
 
 if not df.empty:
-    # 4. Kalkulasi Indikator Teknikal (Pandas-TA)
+    # 4. Kalkulasi Indikator Teknikal Menggunakan Pustaka 'ta'
     if show_ma:
-        df[f'MA_{ma_period}'] = ta.sma(df['Close'], length=ma_period)
+        df[f'MA_{ma_period}'] = SMAIndicator(close=df['Close'], window=ma_period).sma_indicator()
     if show_bb:
-        bbands = ta.bbands(df['Close'], length=bb_period, std=2.0)
-        df = pd.concat([df, bbands], axis=1)
+        indicator_bb = BollingerBands(close=df['Close'], window=bb_period, window_dev=2)
+        df['BBU'] = indicator_bb.bollinger_hband()
+        df['BBL'] = indicator_bb.bollinger_lband()
         
     if oscillator == "RSI":
-        df['RSI'] = ta.rsi(df['Close'], length=14)
+        df['RSI'] = RSIIndicator(close=df['Close'], window=14).rsi()
     elif oscillator == "MACD":
-        macd = ta.macd(df['Close'])
-        df = pd.concat([df, macd], axis=1)
+        indicator_macd = MACD(close=df['Close'])
+        df['MACD'] = indicator_macd.macd()
+        df['MACD_Signal'] = indicator_macd.macd_signal()
 
     # 5. Visualisasi Grafik Multi-Panel Plotly
     num_rows = 2 if oscillator != "None" else 1
@@ -104,10 +112,8 @@ if not df.empty:
     if show_ma:
         fig.add_trace(gr.Scatter(x=df.index, y=df[f'MA_{ma_period}'], name=f'MA {ma_period}', line=dict(color='#fcd535', width=1.5)), row=1, col=1)
     if show_bb:
-        col_l = [c for c in df.columns if 'BBL' in str(c)]
-        col_u = [c for c in df.columns if 'BBU' in str(c)]
-        fig.add_trace(gr.Scatter(x=df.index, y=df[col_u], name='BB Upper', line=dict(color='#2196f3', width=1)), row=1, col=1)
-        fig.add_trace(gr.Scatter(x=df.index, y=df[col_l], name='BB Lower', line=dict(color='#2196f3', width=1), fill='tonexty'), row=1, col=1)
+        fig.add_trace(gr.Scatter(x=df.index, y=df['BBU'], name='BB Upper', line=dict(color='#2196f3', width=1)), row=1, col=1)
+        fig.add_trace(gr.Scatter(x=df.index, y=df['BBL'], name='BB Lower', line=dict(color='#2196f3', width=1), fill='tonexty'), row=1, col=1)
 
     # Panel Bawah: Osilator
     if oscillator == "RSI":
@@ -117,10 +123,8 @@ if not df.empty:
         fig.update_yaxes(range=[0, 100], row=2, col=1)
         
     elif oscillator == "MACD":
-        col_macd = [c for c in df.columns if 'MACD_' in str(c) and 'h' not in str(c) and 's' not in str(c)]
-        col_sig = [c for c in df.columns if 'MACDs_' in str(c)]
-        fig.add_trace(gr.Scatter(x=df.index, y=df[col_macd], name='MACD', line=dict(color='#2196f3')), row=2, col=1)
-        fig.add_trace(gr.Scatter(x=df.index, y=df[col_sig], name='Signal', line=dict(color='#ffa726')), row=2, col=1)
+        fig.add_trace(gr.Scatter(x=df.index, y=df['MACD'], name='MACD', line=dict(color='#2196f3')), row=2, col=1)
+        fig.add_trace(gr.Scatter(x=df.index, y=df['MACD_Signal'], name='Signal', line=dict(color='#ffa726')), row=2, col=1)
 
     # Konfigurasi Tampilan layout TradingView
     fig.update_layout(
