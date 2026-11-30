@@ -120,7 +120,7 @@ if not df.empty:
         fig.add_trace(gr.Scatter(x=df.index, y=df['RSI'], name='RSI (14)', line=dict(color='#b72ea2', width=2)), row=2, col=1)
         fig.add_hline(y=70, line_dash="dash", line_color="#f6465d", row=2, col=1)
         fig.add_hline(y=30, line_dash="dash", line_color="#0ecb81", row=2, col=1)
-        fig.update_yaxes(range=, row=2, col=1)
+        fig.update_yaxes(range=[0, 100], row=2, col=1)
         
     elif oscillator == "MACD":
         fig.add_trace(gr.Scatter(x=df.index, y=df['MACD'], name='MACD', line=dict(color='#2196f3')), row=2, col=1)
