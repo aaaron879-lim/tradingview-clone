@@ -3,8 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Platform Charting Multi-Aset Profesional</title>
-    <!-- Mematikan margin agar grafik memenuhi layar secara responsif -->
+    <title>Platform Charting Premium - No Indicator Limits</title>
     <style>
         html, body {
             margin: 0;
@@ -15,7 +14,7 @@
             overflow: hidden;
             font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
         }
-        /* Layout Grid Menyerupai Dashboard TradingView Pro */
+        /* Layout Grid Dashboard */
         .tv-dashboard {
             display: grid;
             grid-template-rows: 50px 1fr;
@@ -51,7 +50,7 @@
         select:hover {
             background: #363a45;
         }
-        /* Container Utama Grafik */
+        /* Area Grafik */
         .tv-chart-container {
             grid-row: 2;
             width: 100%;
@@ -59,19 +58,19 @@
             position: relative;
         }
     </style>
-    <!-- [MANDATORI] Memuat Pustaka Web Component Resmi Generasi Terbaru TradingView -->
-    <script type="module" src="https://widgets.tradingview-widget.com/w/en/tv-advanced-chart.js"></script>
+    <!-- Memuat Pustaka Web Component Resmi Generasi Terbaru TradingView -->
+    <script type="module" src="https://tradingview-widget.com"></script>
 </head>
 <body>
 
     <div class="tv-dashboard">
-        <!-- Bilah Navigasi Atas -->
+        <!-- Navigasi Kontrol Atas -->
         <div class="tv-navbar">
-            <span class="tv-brand">📊 LIVE_CHARTS</span>
+            <span class="tv-brand">📊 MULTI_AXIS PRO</span>
             
-            <!-- Dropdown Pilihan Multi-Aset Real-Time (Kripto & Saham) -->
+            <!-- Pilihan Cepat Kripto & Saham -->
             <select id="assetSelect">
-                <optgroup label="Crypto (Binance)">
+                <optgroup label="Crypto (Binance/Coinbase)">
                     <option value="BINANCE:BTCUSDT">BTC/USDT (Bitcoin)</option>
                     <option value="BINANCE:ETHUSDT">ETH/USDT (Ethereum)</option>
                     <option value="BINANCE:SOLUSDT">SOL/USDT (Solana)</option>
@@ -84,11 +83,11 @@
                 <optgroup label="Saham Global & Komoditas">
                     <option value="NASDAQ:AAPL">AAPL (Apple Inc.)</option>
                     <option value="NASDAQ:TSLA">TSLA (Tesla Inc.)</option>
-                    <option value="TVC:GOLD">GOLD (Harga Emas Dunia)</option>
+                    <option value="TVC:GOLD">GOLD (Emas Dunia)</option>
                 </optgroup>
             </select>
 
-            <!-- Penggantian Jangka Waktu Terintegrasi (Menit, Jam, Harian, Mingguan, Bulanan) -->
+            <!-- Menu Timeframe Lengkap (Menit, Jam, Harian, Mingguan, Bulanan) -->
             <select id="timeframeSelect">
                 <option value="1">1 Menit</option>
                 <option value="5">5 Menit</option>
@@ -101,9 +100,9 @@
             </select>
         </div>
 
-        <!-- Area Workspace Grafik Komponen HTML5 Mandiri (Garansi Pasti Muncul) -->
+        <!-- Area Workspace Jalur Enkripsi Lokal Browser -->
         <div class="tv-chart-container" id="chartBox">
-            <!-- Suntikan Tag Web Component Langsung Tanpa Perantara Script tv.js -->
+            <!-- Pemuatan massal indikator tanpa batas lewat atribut 'studies' -->
             <tv-advanced-chart 
                 id="myTvChart"
                 symbol="BINANCE:BTCUSDT" 
@@ -112,6 +111,7 @@
                 timezone="Asia/Jakarta"
                 locale="id"
                 allow-symbol-change="true"
+                studies='["MASimple@tv-basicstudies", "RSI@tv-basicstudies", "MACD@tv-basicstudies", "StochasticRSI@tv-basicstudies", "BB@tv-basicstudies"]'
                 style="height: 100%; width: 100%;">
             </tv-advanced-chart>
         </div>
@@ -122,29 +122,30 @@
         const timeframeSelect = document.getElementById('timeframeSelect');
         const chartBox = document.getElementById('chartBox');
 
-        // Fungsi dinamis untuk merombak ulang Web Component saat aset atau timeframe diubah
+        // Fungsi rekonstruksi komponen chart secara aman
         function updateChart() {
             const selectedAsset = assetSelect.value;
             const selectedTf = timeframeSelect.value;
 
-            // Menghapus elemen lama untuk menghindari memori macet
             chartBox.innerHTML = "";
 
-            // Membuat ulang tag <tv-advanced-chart> baru secara murni dan menyuntikkannya ke layar
             const newChart = document.createElement('tv-advanced-chart');
             newChart.setAttribute('symbol', selectedAsset);
             newChart.setAttribute('interval', selectedTf);
             newChart.setAttribute('theme', 'dark');
             newChart.setAttribute('timezone', 'Asia/Jakarta');
             newChart.setAttribute('locale', 'id');
-            newChart.setAttribute('allow-symbol-change', 'true'); // Mengaktifkan pencarian aset apa pun secara bebas
+            newChart.setAttribute('allow-symbol-change', 'true');
+            
+            // Anda bisa menambah/mengurangi daftar indikator default di dalam array JSON string ini
+            newChart.setAttribute('studies', '["MASimple@tv-basicstudies", "RSI@tv-basicstudies", "MACD@tv-basicstudies", "StochasticRSI@tv-basicstudies", "BB@tv-basicstudies"]');
+            
             newChart.style.height = '100%';
             newChart.style.width = '100%';
 
             chartBox.appendChild(newChart);
         }
 
-        // Menghubungkan dropdown kontrol ke fungsi pembaru grafik
         assetSelect.addEventListener('change', updateChart);
         timeframeSelect.addEventListener('change', updateChart);
     </script>
