@@ -214,3 +214,97 @@
                 if (i <= period) {
                     if (diff > 0) gains += diff; else losses -= diff;
                     if (i === period) {
+let avgGain = gains / period; let avgLoss = losses / period;
+let rs = avgLoss === 0 ? 100 : avgGain / avgLoss;
+rsiValues.push({ time: klineDataBuffer[i].time, value: 100 - (100 / (1 + rs)) });
+}
+} else {
+let avgGain = (gains * (period - 1) + (diff > 0 ? diff : 0)) / period;
+let avgLoss = (losses * (period - 1) + (diff < 0 ? -diff : 0)) / period;
+gains = avgGain; losses = avgLoss;
+let rs = avgLoss === 0 ? 100 : avgGain / avgLoss;
+rsiValues.push({ time: klineDataBuffer[i].time, value: 100 - (100 / (1 + rs)) });
+}
+}
+return rsiValues;
+}
+function refreshAllIndicators() {
+ma20Series.setData(calculateLiveSMA(20));
+ma50Series.setData(calculateLiveSMA(50));
+const bb = calculateLiveBB(20);
+bbUpperSeries.setData(bb.upper);
+bbLowerSeries.setData(bb.lower);
+rsiSeries.setData(calculateLiveRSI(14));
+}
+// 4. KONEKSI UTAMA: Menggunakan Jalur Live WebSocket Binance (Anti-CORS / Anti-Blokir)
+let ws = null;
+function connectLiveStream() {
+if (ws) { ws.close(); }
+const coin = document.getElementById('coinSelect').value;
+const tf = document.getElementById('tfSelect').value;
+const statusBox = document.getElementById('status-box');
+statusBox.innerText = "Menghubungkan...";
+statusBox.style.color = "#ff9800";
+klineDataBuffer = []; // Reset penampung data lama
+candleSeries.setData([]);
+// Mengaktifkan stream websocket Binance publik untuk charting live
+ws = new WebSocket(wss://://binance.com{coin}@kline_${tf});
+ws.onmessage = (event) => {
+const message = JSON.parse(event.data);
+const kline = message.k;
+// Konversi data OHLC Binance ke format Lightweight Charts
+const candleObj = {
+time: kline.t / 1000, // Konversi milidetik ke detik
+open: parseFloat(kline.o),
+high: parseFloat(kline.h),
+low: parseFloat(kline.l),
+close: parseFloat(kline.c)
+};
+// Perbarui grafik candlestick utama secara real-time
+candleSeries.update(candleObj);
+statusBox.innerText = LIVE: $${candleObj.close.toLocaleString()};
+statusBox.style.color = "#0ecb81";
+// Kelola susunan array buffer lokal
+const lastElement = klineDataBuffer[klineDataBuffer.length - 1];
+if (lastElement && lastElement.time === candleObj.time) {
+klineDataBuffer[klineDataBuffer.length - 1] = candleObj; // Update lilin berjalan
+} else {
+klineDataBuffer.push(candleObj); // Tambahkan jika masuk menit baru
+}
+// Batasi memori data buffer agar tidak memberatkan browser HP
+if (klineDataBuffer.length > 500) { klineDataBuffer.shift(); }
+// Hitung ulang seluruh indikator teknikal dari memori browser lokal
+refreshAllIndicators();
+};
+ws.onerror = () => {
+statusBox.innerText = "Koneksi Gagal";
+statusBox.style.color = "#f6465d";
+};
+}
+// 5. Pengendali Antarmuka Panel Kontrol Samping & Atas
+document.getElementById('coinSelect').addEventListener('change', connectLiveStream);
+document.getElementById('tfSelect').addEventListener('change', connectLiveStream);
+document.getElementById('toggleMA20').addEventListener('change', e => ma20Series.applyOptions({ visible: e.target.checked }));
+document.getElementById('toggleMA50').addEventListener('change', e => ma50Series.applyOptions({ visible: e.target.checked }));
+document.getElementById('toggleBB').addEventListener('change', e => {
+bbUpperSeries.applyOptions({ visible: e.target.checked });
+bbLowerSeries.applyOptions({ visible: e.target.checked });
+});
+const toggleRSI = document.getElementById('toggleRSI');
+function handleRSIView() {
+if(toggleRSI.checked) {
+rsiContainer.style.display = 'block';
+} else {
+rsiContainer.style.display = 'none';
+}
+chart.resize(chartContainer.clientWidth, chartContainer.clientHeight);
+rsiChart.resize(rsiContainer.clientWidth, rsiContainer.clientHeight);
+}
+toggleRSI.addEventListener('change', handleRSIView);
+// Jalankan program awal
+connectLiveStream();
+handleRSIView();
+window.addEventListener('resize', () => {
+chart.resize(chartContainer.clientWidth, chartContainer.clientHeight);
+rsiChart.resize(rsiContainer.clientWidth, rsiContainer.clientHeight);
+});
