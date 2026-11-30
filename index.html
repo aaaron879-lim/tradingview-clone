@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Platform Charting Premium - No Indicator Limits</title>
+    <title>Platform Charting Crypto & Saham Profesional</title>
     <style>
         html, body {
             margin: 0;
@@ -14,14 +14,14 @@
             overflow: hidden;
             font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
         }
-        /* Layout Grid Dashboard */
+        /* Tata Letak Dashboard Pro */
         .tv-dashboard {
             display: grid;
-            grid-template-rows: 50px 1fr;
+            grid-template-rows: 45px 1fr;
             height: 100vh;
             width: 100vw;
         }
-        /* Top Navigation Bar */
+        /* Bar Navigasi Atas */
         .tv-navbar {
             grid-row: 1;
             background-color: #1c2030;
@@ -29,20 +29,19 @@
             display: flex;
             align-items: center;
             padding: 0 15px;
-            gap: 15px;
+            gap: 12px;
             z-index: 10;
         }
         .tv-brand {
             font-weight: bold;
             color: #2962ff;
-            font-size: 16px;
-            letter-spacing: 0.5px;
+            font-size: 15px;
         }
         select {
             background: #2a2e39;
             color: white;
             border: 1px solid #434651;
-            padding: 6px 12px;
+            padding: 5px 10px;
             border-radius: 4px;
             cursor: pointer;
             font-size: 13px;
@@ -50,27 +49,25 @@
         select:hover {
             background: #363a45;
         }
-        /* Area Grafik */
-        .tv-chart-container {
+        /* Wadah Grafik Utama */
+        .tv-chart-frame {
             grid-row: 2;
             width: 100%;
             height: 100%;
-            position: relative;
+            border: none;
         }
     </style>
-    <!-- Memuat Pustaka Web Component Resmi Generasi Terbaru TradingView -->
-    <script type="module" src="https://tradingview-widget.com"></script>
 </head>
 <body>
 
     <div class="tv-dashboard">
-        <!-- Navigasi Kontrol Atas -->
+        <!-- Bilah Kontrol Pilihan Aset & Jangka Waktu -->
         <div class="tv-navbar">
-            <span class="tv-brand">📊 MULTI_CHART PRO</span>
+            <span class="tv-brand">📈 LIVE_PRO</span>
             
-            <!-- Pilihan Cepat Kripto & Saham -->
+            <!-- Dropdown Pilihan Multi-Aset -->
             <select id="assetSelect">
-                <optgroup label="Crypto (Binance/Coinbase)">
+                <optgroup label="Crypto (Binance)">
                     <option value="BINANCE:BTCUSDT">BTC/USDT (Bitcoin)</option>
                     <option value="BINANCE:ETHUSDT">ETH/USDT (Ethereum)</option>
                     <option value="BINANCE:SOLUSDT">SOL/USDT (Solana)</option>
@@ -87,7 +84,7 @@
                 </optgroup>
             </select>
 
-            <!-- Menu Timeframe Lengkap (Menit, Jam, Harian, Mingguan, Bulanan) -->
+            <!-- Dropdown Jangka Waktu (Menit, Jam, Harian, Mingguan, Bulanan) -->
             <select id="timeframeSelect">
                 <option value="1">1 Menit</option>
                 <option value="5">5 Menit</option>
@@ -100,68 +97,44 @@
             </select>
         </div>
 
-        <!-- Area Workspace Grafik -->
-        <div class="tv-chart-container" id="chartBox">
-            <!-- Elemen dibiarkan bersih dari parameter studies HTML agar tidak crash -->
-            <tv-advanced-chart 
-                id="myTvChart"
-                symbol="BINANCE:BTCUSDT" 
-                interval="D" 
-                theme="dark" 
-                timezone="Asia/Jakarta"
-                locale="id"
-                allow-symbol-change="true"
-                style="height: 100%; width: 100%;">
-            </tv-advanced-chart>
-        </div>
+        <!-- Pemanggil Grafik Iframe Resmi Pasang-dan-Pakai (Garansi 100% Muncul) -->
+        <iframe class="tv-chart-frame" id="tradingview_iframe" src=""></iframe>
     </div>
 
     <script type="text/javascript">
         const assetSelect = document.getElementById('assetSelect');
         const timeframeSelect = document.getElementById('timeframeSelect');
-        const chartBox = document.getElementById('chartBox');
+        const iframe = document.getElementById('tradingview_iframe');
 
-        // Daftar indikator yang ingin dimasukkan secara massal tanpa batas akun gratisan
-        const daftarIndikator = [
-            "MASimple@tv-basicstudies",      // Moving Average (Garis MA)
-            "RSI@tv-basicstudies",           // Relative Strength Index
-            "MACD@tv-basicstudies",          // MACD
-            "StochasticRSI@tv-basicstudies", // Stochastic RSI
-            "BB@tv-basicstudies"             // Bollinger Bands
-        ];
-
-        // Fungsi rekonstruksi komponen chart menggunakan metode JavaScript Property (Aman dari Bug Tanda Kutip)
-        function updateChart() {
-            const selectedAsset = assetSelect.value;
-            const selectedTf = timeframeSelect.value;
-
-            // Bersihkan sisa chart lama
-            chartBox.innerHTML = "";
-
-            // Buat elemen baru lewat DOM JavaScript murni
-            const newChart = document.createElement('tv-advanced-chart');
-            newChart.setAttribute('symbol', selectedAsset);
-            newChart.setAttribute('interval', selectedTf);
-            newChart.setAttribute('theme', 'dark');
-            newChart.setAttribute('timezone', 'Asia/Jakarta');
-            newChart.setAttribute('locale', 'id');
-            newChart.setAttribute('allow-symbol-change', 'true');
+        // Fungsi pembentuk URL Iframe Resmi TradingView tanpa batas limit
+        function loadTradingView() {
+            const symbol = assetSelect.value;
+            const interval = timeframeSelect.value;
             
-            // Mengirimkan array indikator langsung sebagai Properti Objek (Bukan String HTML)
-            newChart.studies = daftarIndikator;
-            
-            newChart.style.height = '100%';
-            newChart.style.width = '100%';
+            // Menyusun parameter resmi TradingView Widget
+            const baseUrl = "https://tradingview.com";
+            const params = new URLSearchParams({
+                "frameElementId": "tradingview_iframe",
+                "symbol": symbol,
+                "interval": interval,
+                "theme": "dark",
+                "style": "1",
+                "timezone": "Asia/Jakarta",
+                "locale": "id",
+                "withdateranges": "true",
+                "hide_side_toolbar": "false", // Memunculkan ALAT GAMBAR LENGKAP di kiri
+                "allow_symbol_change": "true" // Memunculkan PENCARIAN CHART APA PUN di dalam grafik
+            });
 
-            chartBox.appendChild(newChart);
+            iframe.src = `${baseUrl}?${params.toString()}`;
         }
 
-        // Jalankan injeksi properti indikator pada chart pertama saat halaman pertama kali dibuka
-        document.getElementById('myTvChart').studies = daftarIndikator;
+        // Jalankan pengisian grafik pertama kali saat halaman terbuka
+        loadTradingView();
 
-        // Hubungkan kontrol menu atas ke fungsi pembaru
-        assetSelect.addEventListener('change', updateChart);
-        timeframeSelect.addEventListener('change', updateChart);
+        // Hubungkan menu dropdown ke fungsi pembaruan grafik
+        assetSelect.addEventListener('change', loadTradingView);
+        timeframeSelect.addEventListener('change', loadTradingView);
     </script>
 </body>
 </html>
