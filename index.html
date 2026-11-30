@@ -3,129 +3,126 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>GoCharting Premium Dashboard - Multi-Asset</title>
+    <title>Platform Charting Saham Indonesia & Kripto Live</title>
     <style>
         html, body {
             margin: 0;
             padding: 0;
             height: 100%;
             width: 100%;
-            background-color: #0b0e11;
+            background-color: #131722;
             overflow: hidden;
             font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
         }
-        /* Layout Grid Dashboard Modern */
-        .gc-dashboard {
+        .dashboard {
             display: grid;
-            grid-template-rows: 50px 1fr;
+            grid-template-rows: 40px 50px 1fr;
             height: 100vh;
             width: 100vw;
         }
-        /* Top Navigation Bar */
-        .gc-navbar {
-            grid-row: 1;
-            background-color: #12161a;
-            border-bottom: 1px solid #242a33;
+        /* Bar Atas Berjalan (Ticker Tape Harga Live) */
+        .ticker-bar { grid-row: 1; width: 100%; height: 40px; background-color: #1c2030; }
+        /* Bar Kontrol Menu */
+        .navbar {
+            grid-row: 2;
+            background-color: #1c2030;
+            border-bottom: 1px solid #2a2e39;
             display: flex;
             align-items: center;
             padding: 0 15px;
             gap: 12px;
             z-index: 10;
         }
-        .gc-brand {
-            font-weight: bold;
-            color: #06ba98;
-            font-size: 16px;
-            letter-spacing: 0.5px;
-        }
+        .brand { font-weight: bold; color: #2962ff; font-size: 15px; }
         select {
-            background: #1f2630;
-            color: white;
-            border: 1px solid #242a33;
-            padding: 6px 12px;
-            border-radius: 4px;
-            cursor: pointer;
-            font-size: 13px;
+            background: #2a2e39; color: white; border: 1px solid #434651;
+            padding: 6px 12px; border-radius: 4px; cursor: pointer; font-size: 13px;
         }
-        select:hover {
-            background: #2d3645;
-        }
-        /* Frame Wadah Grafik */
-        .gc-chart-frame {
-            grid-row: 2;
-            width: 100%;
-            height: 100%;
-            border: none;
-            background-color: #0b0e11;
-        }
+        select:hover { background: #363a45; }
+        /* Frame Tempat Grafik Utama */
+        .chart-frame { grid-row: 3; width: 100%; height: 100%; border: none; }
     </style>
 </head>
 <body>
 
-    <div class="gc-dashboard">
-        <!-- Bilah Menu Atas -->
-        <div class="gc-navbar">
-            <span class="gc-brand">📊 GO_CHARTS PRO</span>
+    <div class="dashboard">
+        <!-- 1. WIDGET RUNNING TEXT HARGA LIVE SAHAM INDONESIA & KRIPTO -->
+        <div class="ticker-bar">
+            <div class="tradingview-widget-container">
+                <div class="tradingview-widget-container__widget"></div>
+                <script type="text/javascript" src="https://tradingview.com" async>
+                {
+                "symbols": [
+                    {"proName": "IDX:COMPOSITE", "title": "IHSG"},
+                    {"description": "BBCA", "proName": "IDX:BBCA"},
+                    {"description": "BBRI", "proName": "IDX:BBRI"},
+                    {"description": "TLKM", "proName": "IDX:TLKM"},
+                    {"description": "Bitcoin", "proName": "BINANCE:BTCUSDT"}
+                ],
+                "showSymbolLogo": true, "colorTheme": "dark", "isTransparent": false, "displayMode": "adaptive", "locale": "id"
+                }
+                </script>
+            </div>
+        </div>
+
+        <!-- 2. BAR KONTROL MENU ATAS -->
+        <div class="navbar">
+            <span class="brand">🇮🇩 INDO_CHARTS</span>
             
-            <!-- Dropdown Pilihan Cepat Kripto & Saham Global -->
+            <!-- Dropdown Saham Top Indonesia & Kripto -->
             <select id="assetSelect">
+                <optgroup label="Saham Unggulan IHSG (Indonesia)">
+                    <option value="IDX:BBCA">BBCA (Bank Central Asia)</option>
+                    <option value="IDX:BBRI">BBRI (Bank Rakyat Indonesia)</option>
+                    <option value="IDX:TLKM">TLKM (Telkom Indonesia)</option>
+                    <option value="IDX:ASII">ASII (Astra International)</option>
+                    <option value="IDX:GOTO">GOTO (GoTo Gojek Tokopedia)</option>
+                </optgroup>
                 <optgroup label="Crypto Live Markets">
                     <option value="BINANCE:BTCUSDT">BTC/USDT (Bitcoin)</option>
                     <option value="BINANCE:ETHUSDT">ETH/USDT (Ethereum)</option>
                     <option value="BINANCE:SOLUSDT">SOL/USDT (Solana)</option>
                 </optgroup>
-                <optgroup label="Saham Global & Komoditas">
-                    <option value="NASDAQ:AAPL">AAPL (Apple Inc.)</option>
-                    <option value="NASDAQ:TSLA">TSLA (Tesla Inc.)</option>
-                    <option value="CME:GC1!">GOLD (Emas Berjangka)</option>
-                </optgroup>
             </select>
 
-            <!-- Menu Ganti Timeframe Lengkap -->
+            <!-- Dropdown Timeframe Lengkap (Menit, Jam, Harian, Mingguan, Bulanan) -->
             <select id="timeframeSelect">
-                <option value="1m">1 Menit</option>
-                <option value="5m">5 Menit</option>
-                <option value="15m">15 Menit</option>
-                <option value="1h">1 Jam</option>
-                <option value="4h">4 Jam</option>
-                <option value="1d" selected>Harian (Daily)</option>
-                <option value="1w">Mingguan (Weekly)</option>
-                <option value="1M">Bulanan (Monthly)</option>
+                <option value="1">1 Menit</option>
+                <option value="5">5 Menit</option>
+                <option value="15">15 Menit</option>
+                <option value="60">1 Jam</option>
+                <option value="240">4 Jam</option>
+                <option value="D" selected>Harian (Daily)</option>
+                <option value="W">Mingguan (Weekly)</option>
+                <option value="M">Bulanan (Monthly)</option>
             </select>
         </div>
 
-        <!-- Iframe Engine Resmi GoCharting AI Library (Bebas Blokir / Anti-CORS) -->
-        <iframe class="gc-chart-frame" id="gocharting_widget" src=""></iframe>
+        <!-- 3. GRAPH ENGINE (Menggunakan Link Rilis Resmi Terbuka - 100% Bebas Blokir CORS) -->
+        <iframe class="chart-frame" id="tradingview_chart" src=""></iframe>
     </div>
 
     <script type="text/javascript">
         const assetSelect = document.getElementById('assetSelect');
         const timeframeSelect = document.getElementById('timeframeSelect');
-        const widgetFrame = document.getElementById('gocharting_widget');
+        const chartFrame = document.getElementById('tradingview_chart');
 
-        // Fungsi generator URL Embed Resmi GoCharting
-        function loadGoCharting() {
-            const asset = assetSelect.value;
-            const tf = timeframeSelect.value;
+        function reloadChart() {
+            const symbol = assetSelect.value;
+            const interval = timeframeSelect.value;
             
-            // Menyusun jalur embedding resmi GoCharting Terminal
-            const baseUrl = "https://gocharting.com";
+            // Menggunakan URL rilis terbuka resmi dari TradingView yang diizinkan untuk iframe publik
+            const targetUrl = `https://tradingview.com{symbol}&interval=${interval}&theme=dark&style=1&timezone=Asia%2FJakarta&locale=id&withdateranges=true&hide_side_toolbar=false&allow_symbol_change=true`;
             
-            // Mengubah format simbol agar sesuai dengan engine pembaca GoCharting
-            const formattedSymbol = asset.replace(":", "-"); 
-            
-            // Parameter konfigurasi charting profesional tanpa batas
-            const urlWithParams = `${baseUrl}?ticker=${formattedSymbol}&interval=${tf}&theme=dark&layout=1`;
-            
-            widgetFrame.src = urlWithParams;
+            chartFrame.src = targetUrl;
         }
 
-        // Eksekusi chart pertama saat halaman dimuat
-        loadGoCharting();
+        // Jalankan pemuatan awal grafik
+        reloadChart();
 
-        // Hubungkan menu navigasi ke fungsi pembaru grafik
-        assetSelect.addEventListener('change', loadGoCharting);
-        timeframeSelect.addEventListener('change', loadGoCharting);
+        // Hubungkan menu kontrol ke pembaru grafik
+        assetSelect.addEventListener('change', reloadChart);
+        timeframeSelect.addEventListener('change', reloadChart);
     </script>
 </body>
 </html>
