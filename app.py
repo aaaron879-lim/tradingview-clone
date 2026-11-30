@@ -23,18 +23,18 @@ st.markdown("""
     </style>
 """, unsafe_allow_html=True)
 
-st.title("⚡ My Personal TradingView (Cloud Version)")
+st.title("⚡ My Personal TradingView (Live 24h)")
 
 # 2. Sidebar Kontrol Pasar
 st.sidebar.header("🎯 Kontrol Pasar")
 coin = st.sidebar.selectbox("Pilih Koin", ["BTC", "ETH", "BNB", "SOL", "ADA"], index=0)
-interval = st.sidebar.selectbox("Timeframe Candle", ["minute", "hour", "day"], index=1)
+interval = st.sidebar.selectbox("Timeframe Candle", ["minute", "hour", "day"], index=0) # Default ke minute agar lebih cepat berubah
 limit_data = st.sidebar.slider("Jumlah Bar Candle", 50, 300, 150)
 
-# Pengaturan Auto Refresh Live
+# Pengaturan Auto Refresh Live (Dibuat super cepat 2 detik sekali)
 st.sidebar.subheader("🔄 Pengaturan Real-Time")
 live_mode = st.sidebar.checkbox("Aktifkan Live Mode (Auto-Refresh)", value=True)
-refresh_rate = st.sidebar.slider("Interval Refresh (Detik)", 2, 30, 5)
+refresh_rate = st.sidebar.slider("Interval Refresh (Detik)", 2, 10, 2)
 
 # Pilihan Indikator Lengkap
 st.sidebar.subheader("📈 Indikator Overlay")
@@ -47,9 +47,19 @@ bb_period = st.sidebar.slider("Periode BB", 5, 50, 20)
 st.sidebar.subheader("📉 Indikator Osilator")
 oscillator = st.sidebar.selectbox("Pilih Osilator", ["RSI", "MACD", "None"], index=0)
 
-# 3. Fungsi Mengambil Data Global Menggunakan Feed Alternatif Bebas Blokir
-def fetch_crypto_live(fsym, timeframe, limit):
+# 3. Fungsi Mengambil Harga Detik Ini (LIVE TICKER)
+def fetch_live_price(fsym):
     url = "https://cryptocompare.com"
+    params = {"fsym": fsym, "tsyms": "USDT"}
+    try:
+        res = requests.get(url, params=params).json()
+        return float(res.get("USDT", 0))
+    except:
+        return None
+
+# 4. Fungsi Mengambil Data Candlestick Historis
+def fetch_crypto_live(fsym, timeframe, limit):
+    url = f"https://cryptocompare.com{timeframe}"
     params = {"fsym": fsym, "tsym": "USDT", "limit": limit}
     try:
         response = requests.get(url, params=params)
@@ -58,24 +68,30 @@ def fetch_crypto_live(fsym, timeframe, limit):
         if res_json.get("Response") == "Success":
             data = res_json["Data"]["Data"]
             df = pd.DataFrame(data)
-            
-            # Konversi format waktu data pasar
             df['time'] = pd.to_datetime(df['time'], unit='s')
             df.rename(columns={'time': 'Open_time', 'open': 'Open', 'high': 'High', 'low': 'Low', 'close': 'Close', 'volumeto': 'Volume'}, inplace=True)
             df.set_index('Open_time', inplace=True)
             return df
         else:
-            st.error(f"API Error: {res_json.get('Message')}")
             return pd.DataFrame()
-    except Exception as e:
-        st.error(f"Gagal memproses data pasar: {e}")
+    except:
         return pd.DataFrame()
 
-# Eksekusi penarikan data live cloud
+# Jalankan penarikan kombinasi data
 df = fetch_crypto_live(coin, interval, limit_data)
+current_live_price = fetch_live_price(coin)
+
+# Trik Sakti: Timpa nilai penutupan lilin terakhir dengan harga detik ini!
+if not df.empty and current_live_price:
+    last_idx = df.index[-1]
+    df.loc[last_idx, 'Close'] = current_live_price
+    if current_live_price > df.loc[last_idx, 'High']:
+        df.loc[last_idx, 'High'] = current_live_price
+    if current_live_price < df.loc[last_idx, 'Low']:
+        df.loc[last_idx, 'Low'] = current_live_price
 
 if not df.empty:
-    # 4. Kalkulasi Indikator Teknikal
+    # 5. Kalkulasi Indikator Teknikal
     if show_ma:
         df[f'MA_{ma_period}'] = SMAIndicator(close=df['Close'], window=ma_period).sma_indicator()
     if show_bb:
@@ -90,7 +106,7 @@ if not df.empty:
         df['MACD'] = indicator_macd.macd()
         df['MACD_Signal'] = indicator_macd.macd_signal()
 
-    # 5. Visualisasi Grafik Multi-Panel Plotly
+    # 6. Visualisasi Grafik Multi-Panel Plotly
     num_rows = 2 if oscillator != "None" else 1
     row_heights = [0.75, 0.25] if num_rows == 2 else [1.0]
     
@@ -108,7 +124,6 @@ if not df.empty:
         increasing_fillcolor='#0ecb81', decreasing_fillcolor='#f6465d'
     ), row=1, col=1)
 
-    # Tambahkan Overlay Indikator di Panel Atas
     if show_ma:
         fig.add_trace(gr.Scatter(x=df.index, y=df[f'MA_{ma_period}'], name=f'MA {ma_period}', line=dict(color='#fcd535', width=1.5)), row=1, col=1)
     if show_bb:
@@ -121,14 +136,13 @@ if not df.empty:
         fig.add_hline(y=70, line_dash="dash", line_color="#f6465d", row=2, col=1)
         fig.add_hline(y=30, line_dash="dash", line_color="#0ecb81", row=2, col=1)
         fig.update_yaxes(range=[0, 100], row=2, col=1)
-        
     elif oscillator == "MACD":
         fig.add_trace(gr.Scatter(x=df.index, y=df['MACD'], name='MACD', line=dict(color='#2196f3')), row=2, col=1)
         fig.add_trace(gr.Scatter(x=df.index, y=df['MACD_Signal'], name='Signal', line=dict(color='#ffa726')), row=2, col=1)
 
     # Konfigurasi Tampilan layout TradingView
     fig.update_layout(
-        title=f"Grafik Live: {coin}/USDT ({interval}) - Diperbarui: {time.strftime('%H:%M:%S')}",
+        title=f"Grafik Live: {coin}/USDT ({interval}) - LIVE PRICE: ${current_live_price:,.2f}",
         template="plotly_dark",
         xaxis_rangeslider_visible=False,
         height=650,
@@ -148,11 +162,11 @@ if not df.empty:
     persen_perubahan = (perubahan_harga / df['Open'].iloc[-1]) * 100
 
     col1, col2, col3 = st.columns(3)
-    col1.metric("Harga Terakhir", f"${harga_terakhir:,.2f}")
-    col2.metric("Perubahan Lilin", f"${perubahan_harga:+,.2f}", f"{persen_perubahan:+.2f}%")
+    col1.metric("Harga Live Terakhir", f"${harga_terakhir:,.2f}")
+    col2.metric("Perubahan Lilin Ini", f"${perubahan_harga:+,.2f}", f"{persen_perubahan:+.2f}%")
     col3.metric("Volume Pasar ($)", f"${df['Volume'].iloc[-1]:,.2f}")
 
-# 6. Logika Mekanisme Auto-Looping Real-Time
+# 7. Logika Mekanisme Auto-Looping Real-Time
 if live_mode:
     time.sleep(refresh_rate)
     st.rerun()
