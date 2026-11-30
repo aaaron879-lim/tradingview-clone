@@ -49,7 +49,7 @@ oscillator = st.sidebar.selectbox("Pilih Osilator", ["RSI", "MACD", "None"], ind
 
 # 3. Fungsi Mengambil Data Global Menggunakan Feed Alternatif Bebas Blokir
 def fetch_crypto_live(fsym, timeframe, limit):
-    url = f"https://cryptocompare.com{timeframe}"
+    url = "https://cryptocompare.com"
     params = {"fsym": fsym, "tsym": "USDT", "limit": limit}
     try:
         response = requests.get(url, params=params)
