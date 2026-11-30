@@ -2,7 +2,8 @@ import streamlit as st
 import pandas as pd
 import plotly.graph_objects as gr
 from plotly.subplots import make_subplots
-import requests
+import urllib.request
+import json
 import time
 
 # Pustaka analisis teknikal
@@ -23,13 +24,12 @@ st.markdown("""
     </style>
 """, unsafe_allow_html=True)
 
-st.title("⚡ My Personal TradingView (Live 24h)")
+st.title("⚡ My Personal TradingView (Cloud v2)")
 
 # 2. Sidebar Kontrol Pasar
 st.sidebar.header("🎯 Kontrol Pasar")
-coin = st.sidebar.selectbox("Pilih Koin", ["BTC", "ETH", "BNB", "SOL", "ADA"], index=0)
-interval = st.sidebar.selectbox("Timeframe Candle", ["minute", "hour", "day"], index=0)
-limit_data = st.sidebar.slider("Jumlah Bar Candle", 50, 300, 150)
+coin = st.sidebar.selectbox("Pilih Koin", ["BTC-USD", "ETH-USD", "BNB-USD", "SOL-USD", "ADA-USD"], index=0)
+interval = st.sidebar.selectbox("Timeframe Candle", ["1m", "5m", "15m", "1h", "1d"], index=0)
 
 # Pilihan Indikator Lengkap
 st.sidebar.subheader("📈 Indikator Overlay")
@@ -42,51 +42,43 @@ bb_period = st.sidebar.slider("Periode BB", 5, 50, 20)
 st.sidebar.subheader("📉 Indikator Osilator")
 oscillator = st.sidebar.selectbox("Pilih Osilator", ["RSI", "MACD", "None"], index=0)
 
-# 3. Fungsi Mengambil Harga Detik Ini (LIVE TICKER)
-def fetch_live_price(fsym):
-    url = "https://cryptocompare.com"
-    params = {"fsym": fsym, "tsyms": "USDT"}
+# 3. Fungsi Pengambil Data Menggunakan Jalur Utama Yahoo Finance (Bebas Blokir)
+def fetch_yf_data(symbol, interval_type):
+    # Menentukan range data berdasarkan interval agar load cepat
+    period_map = {"1m": "1d", "5m": "1d", "15m": "1d", "1h": "7d", "1d": "60d"}
+    period = period_map.get(interval_type, "1d")
+    
+    url = f"https://yahoo.com{symbol}?range={period}&interval={interval_type}"
+    
     try:
-        res = requests.get(url, params=params).json()
-        return float(res.get("USDT", 0))
-    except:
-        return None
-
-# 4. Fungsi Mengambil Data Candlestick Historis Menggunakan Endpoint v1 Publik
-def fetch_crypto_live(fsym, timeframe, limit):
-    # Menggunakan histominute, histohour, atau histoday versi v1 publik tanpa API Key
-    url = f"https://cryptocompare.com{timeframe}"
-    params = {"fsym": fsym, "tsym": "USDT", "limit": limit}
-    try:
-        response = requests.get(url, params=params)
-        res_json = response.json()
+        req = urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0'})
+        with urllib.request.urlopen(req) as response:
+            res_data = json.loads(response.read().decode())
+            
+        result = res_data["chart"]["result"][0]
+        timestamps = result["timestamp"]
+        indicators = result["indicators"]["quote"][0]
         
-        if res_json.get("Response") == "Success":
-            data = res_json["Data"]
-            df = pd.DataFrame(data)
-            df['time'] = pd.to_datetime(df['time'], unit='s')
-            df.rename(columns={'time': 'Open_time', 'open': 'Open', 'high': 'High', 'low': 'Low', 'close': 'Close', 'volumeto': 'Volume'}, inplace=True)
-            df.set_index('Open_time', inplace=True)
-            return df
-        else:
-            return pd.DataFrame()
-    except:
+        df = pd.DataFrame({
+            "Open_time": pd.to_datetime(timestamps, unit='s'),
+            "Open": indicators["open"],
+            "High": indicators["high"],
+            "Low": indicators["low"],
+            "Close": indicators["close"],
+            "Volume": indicators["volume"]
+        })
+        
+        # Bersihkan data kosong
+        df.dropna(subset=["Close"], inplace=True)
+        df.set_index("Open_time", inplace=True)
+        return df
+    except Exception as e:
         return pd.DataFrame()
 
-# 5. PEMBUNGKUS FRAGMENT: Sinkronisasi data real-time berkala tanpa memicu lag halaman
+# 4. PEMBUNGKUS FRAGMENT: Refresh data otomatis tanpa membuat browser lag/hang
 @st.fragment(run_every=2)
 def render_live_chart():
-    df = fetch_crypto_live(coin, interval, limit_data)
-    current_live_price = fetch_live_price(coin)
-
-    # Selaraskan bar lilin terakhir dengan pergerakan harga detik ini
-    if not df.empty and current_live_price:
-        last_idx = df.index[-1]
-        df.loc[last_idx, 'Close'] = current_live_price
-        if current_live_price > df.loc[last_idx, 'High']:
-            df.loc[last_idx, 'High'] = current_live_price
-        if current_live_price < df.loc[last_idx, 'Low']:
-            df.loc[last_idx, 'Low'] = current_live_price
+    df = fetch_yf_data(coin, interval)
 
     if not df.empty:
         # Kalkulasi Indikator Teknikal
@@ -118,7 +110,7 @@ def render_live_chart():
         # Panel Atas: Candlestick Utama
         fig.add_trace(gr.Candlestick(
             x=df.index, open=df['Open'], high=df['High'], low=df['Low'], close=df['Close'],
-            name=f"{coin}/USDT", increasing_line_color='#0ecb81', decreasing_line_color='#f6465d',
+            name=f"{coin}", increasing_line_color='#0ecb81', decreasing_line_color='#f6465d',
             increasing_fillcolor='#0ecb81', decreasing_fillcolor='#f6465d'
         ), row=1, col=1)
 
@@ -139,8 +131,9 @@ def render_live_chart():
             fig.add_trace(gr.Scatter(x=df.index, y=df['MACD_Signal'], name='Signal', line=dict(color='#ffa726')), row=2, col=1)
 
         # Konfigurasi Tampilan layout TradingView
+        harga_terakhir = df['Close'].iloc[-1]
         fig.update_layout(
-            title=f"Grafik Live: {coin}/USDT ({interval}) - LIVE PRICE: ${current_live_price:,.2f}",
+            title=f"Grafik Live: {coin} ({interval}) - LIVE PRICE: ${harga_terakhir:,.2f}",
             template="plotly_dark",
             xaxis_rangeslider_visible=False,
             height=620,
@@ -155,16 +148,15 @@ def render_live_chart():
         st.plotly_chart(fig, use_container_width=True)
 
         # Cetak Metrik Ringkasan Terkini
-        harga_terakhir = df['Close'].iloc[-1]
         perubahan_harga = df['Close'].iloc[-1] - df['Open'].iloc[-1]
         persen_perubahan = (perubahan_harga / df['Open'].iloc[-1]) * 100
 
         col1, col2, col3 = st.columns(3)
         col1.metric("Harga Live Terakhir", f"${harga_terakhir:,.2f}")
         col2.metric("Perubahan Lilin Ini", f"${perubahan_harga:+,.2f}", f"{persen_perubahan:+.2f}%")
-        col3.metric("Volume Pasar ($)", f"${df['Volume'].iloc[-1]:,.2f}")
+        col3.metric("Volume Pasar", f"{df['Volume'].iloc[-1]:,.2f}")
     else:
-        st.error("Terjadi kegagalan komunikasi data dengan server global. Silakan tunggu beberapa saat atau lakukan reboot.")
+        st.error("Sedang mencoba menyambungkan ulang jaringan ke pasar global...")
 
 # Panggil fungsi grafik live
 render_live_chart()
