@@ -5,7 +5,7 @@ from plotly.subplots import make_subplots
 import requests
 import time
 
-# Import pustaka analisis teknikal baru
+# Pustaka analisis teknikal
 import ta
 from ta.trend import SMAIndicator
 from ta.volatility import BollingerBands
@@ -13,7 +13,7 @@ from ta.momentum import RSIIndicator
 from ta.trend import MACD
 
 # 1. Konfigurasi Tema Dark Mode Premium
-st.set_page_config(layout="wide", page_title="Binance Live Charting Pro")
+st.set_page_config(layout="wide", page_title="Crypto Live Charting Pro")
 st.markdown("""
     <style>
     .main { background-color: #0b0e11; color: #eaecef; }
@@ -23,18 +23,18 @@ st.markdown("""
     </style>
 """, unsafe_allow_html=True)
 
-st.title("⚡ My Personal TradingView")
+st.title("⚡ My Personal TradingView (Cloud Version)")
 
 # 2. Sidebar Kontrol Pasar
 st.sidebar.header("🎯 Kontrol Pasar")
-coin = st.sidebar.selectbox("Pilih Pasangan Kripto", ["BTCUSDT", "ETHUSDT", "BNBUSDT", "SOLUSDT", "ADAUSDT"], index=0)
-interval = st.sidebar.selectbox("Timeframe Candle", ["1m", "5m", "15m", "1h", "4h", "1d"], index=2)
-limit_data = st.sidebar.slider("Jumlah Bar Candle", 50, 500, 150)
+coin = st.sidebar.selectbox("Pilih Koin", ["BTC", "ETH", "BNB", "SOL", "ADA"], index=0)
+interval = st.sidebar.selectbox("Timeframe Candle", ["minute", "hour", "day"], index=1)
+limit_data = st.sidebar.slider("Jumlah Bar Candle", 50, 300, 150)
 
 # Pengaturan Auto Refresh Live
 st.sidebar.subheader("🔄 Pengaturan Real-Time")
 live_mode = st.sidebar.checkbox("Aktifkan Live Mode (Auto-Refresh)", value=True)
-refresh_rate = st.sidebar.slider("Interval Refresh (Detik)", 2, 30, 3)
+refresh_rate = st.sidebar.slider("Interval Refresh (Detik)", 2, 30, 5)
 
 # Pilihan Indikator Lengkap
 st.sidebar.subheader("📈 Indikator Overlay")
@@ -47,35 +47,35 @@ bb_period = st.sidebar.slider("Periode BB", 5, 50, 20)
 st.sidebar.subheader("📉 Indikator Osilator")
 oscillator = st.sidebar.selectbox("Pilih Osilator", ["RSI", "MACD", "None"], index=0)
 
-# 3. Fungsi Mengambil Data Langsung dari API Binance
-def fetch_binance_live(symbol, timeframe, limit):
-    url = f"https://binance.com"
-    params = {"symbol": symbol, "interval": timeframe, "limit": limit}
+# 3. Fungsi Mengambil Data Global Menggunakan Feed Alternatif Bebas Blokir
+def fetch_crypto_live(fsym, timeframe, limit):
+    url = f"https://cryptocompare.com{timeframe}"
+    params = {"fsym": fsym, "tsym": "USDT", "limit": limit}
     try:
         response = requests.get(url, params=params)
-        data = response.json()
+        res_json = response.json()
         
-        df = pd.DataFrame(data, columns=[
-            'Open_time', 'Open', 'High', 'Low', 'Close', 'Volume',
-            'Close_time', 'Quote_asset_volume', 'Number_of_trades',
-            'Taker_buy_base_asset_volume', 'Taker_buy_quote_asset_volume', 'Ignore'
-        ])
-        
-        df['Open_time'] = pd.to_datetime(df['Open_time'], unit='ms')
-        for col in ['Open', 'High', 'Low', 'Close', 'Volume']:
-            df[col] = df[col].astype(float)
+        if res_json.get("Response") == "Success":
+            data = res_json["Data"]["Data"]
+            df = pd.DataFrame(data)
             
-        df.set_index('Open_time', inplace=True)
-        return df
+            # Konversi format waktu data pasar
+            df['time'] = pd.to_datetime(df['time'], unit='s')
+            df.rename(columns={'time': 'Open_time', 'open': 'Open', 'high': 'High', 'low': 'Low', 'close': 'Close', 'volumeto': 'Volume'}, inplace=True)
+            df.set_index('Open_time', inplace=True)
+            return df
+        else:
+            st.error(f"API Error: {res_json.get('Message')}")
+            return pd.DataFrame()
     except Exception as e:
-        st.error(f"Gagal mengambil data dari Binance API: {e}")
+        st.error(f"Gagal memproses data pasar: {e}")
         return pd.DataFrame()
 
-# Eksekusi penarikan data live
-df = fetch_binance_live(coin, interval, limit_data)
+# Eksekusi penarikan data live cloud
+df = fetch_crypto_live(coin, interval, limit_data)
 
 if not df.empty:
-    # 4. Kalkulasi Indikator Teknikal Menggunakan Pustaka 'ta'
+    # 4. Kalkulasi Indikator Teknikal
     if show_ma:
         df[f'MA_{ma_period}'] = SMAIndicator(close=df['Close'], window=ma_period).sma_indicator()
     if show_bb:
@@ -104,7 +104,7 @@ if not df.empty:
     # Panel Atas: Candlestick Utama
     fig.add_trace(gr.Candlestick(
         x=df.index, open=df['Open'], high=df['High'], low=df['Low'], close=df['Close'],
-        name=f"{coin} Price", increasing_line_color='#0ecb81', decreasing_line_color='#f6465d',
+        name=f"{coin}/USDT", increasing_line_color='#0ecb81', decreasing_line_color='#f6465d',
         increasing_fillcolor='#0ecb81', decreasing_fillcolor='#f6465d'
     ), row=1, col=1)
 
@@ -120,7 +120,7 @@ if not df.empty:
         fig.add_trace(gr.Scatter(x=df.index, y=df['RSI'], name='RSI (14)', line=dict(color='#b72ea2', width=2)), row=2, col=1)
         fig.add_hline(y=70, line_dash="dash", line_color="#f6465d", row=2, col=1)
         fig.add_hline(y=30, line_dash="dash", line_color="#0ecb81", row=2, col=1)
-        fig.update_yaxes(range=[0, 100], row=2, col=1)
+        fig.update_yaxes(range=, row=2, col=1)
         
     elif oscillator == "MACD":
         fig.add_trace(gr.Scatter(x=df.index, y=df['MACD'], name='MACD', line=dict(color='#2196f3')), row=2, col=1)
@@ -128,7 +128,7 @@ if not df.empty:
 
     # Konfigurasi Tampilan layout TradingView
     fig.update_layout(
-        title=f"Grafik Live: {coin} ({interval}) - Terakhir Diperbarui: {time.strftime('%H:%M:%S')}",
+        title=f"Grafik Live: {coin}/USDT ({interval}) - Diperbarui: {time.strftime('%H:%M:%S')}",
         template="plotly_dark",
         xaxis_rangeslider_visible=False,
         height=650,
@@ -148,9 +148,9 @@ if not df.empty:
     persen_perubahan = (perubahan_harga / df['Open'].iloc[-1]) * 100
 
     col1, col2, col3 = st.columns(3)
-    col1.metric("Harga Live Terakhir", f"${harga_terakhir:,.2f}")
-    col2.metric("Perubahan Lilin Ini", f"${perubahan_harga:+,.2f}", f"{persen_perubahan:+.2f}%")
-    col3.metric("Volume Transaksi", f"{df['Volume'].iloc[-1]:,.2f}")
+    col1.metric("Harga Terakhir", f"${harga_terakhir:,.2f}")
+    col2.metric("Perubahan Lilin", f"${perubahan_harga:+,.2f}", f"{persen_perubahan:+.2f}%")
+    col3.metric("Volume Pasar ($)", f"${df['Volume'].iloc[-1]:,.2f}")
 
 # 6. Logika Mekanisme Auto-Looping Real-Time
 if live_mode:
