@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>My Premium TradingView Platform</title>
+    <title>Personal Live Charting Platform - Crypto & Saham</title>
     <style>
         html, body {
             margin: 0;
@@ -12,42 +12,188 @@
             width: 100%;
             background-color: #131722;
             overflow: hidden;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
         }
-        .tradingview-widget-container {
+        /* Layout Grid Menyerupai Dashboard TradingView Pro */
+        .tv-dashboard {
+            display: grid;
+            grid-template-rows: 50px 1fr;
             height: 100vh;
             width: 100vw;
+        }
+        /* Top Navigation Bar */
+        .tv-navbar {
+            grid-row: 1;
+            background-color: #1c2030;
+            border-bottom: 1px solid #2a2e39;
+            display: flex;
+            align-items: center;
+            padding: 0 15px;
+            gap: 15px;
+            z-index: 10;
+        }
+        .tv-brand {
+            font-weight: bold;
+            color: #2962ff;
+            font-size: 16px;
+            letter-spacing: 0.5px;
+        }
+        .search-container {
+            display: flex;
+            gap: 5px;
+        }
+        input[type="text"] {
+            background: #2a2e39;
+            color: white;
+            border: 1px solid #434651;
+            padding: 6px 12px;
+            border-radius: 4px;
+            font-size: 13px;
+            width: 220px;
+        }
+        input[type="text"]:focus {
+            border-color: #2962ff;
+            outline: none;
+        }
+        select, button {
+            background: #2a2e39;
+            color: white;
+            border: 1px solid #434651;
+            padding: 6px 12px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 13px;
+        }
+        select:hover, button:hover {
+            background: #363a45;
+        }
+        /* Container Utama Grafik */
+        .tv-chart-container {
+            grid-row: 2;
+            width: 100%;
+            height: 100%;
+            position: relative;
         }
     </style>
 </head>
 <body>
 
-    <!-- Kotak Tempat Widget TradingView Profesional Diletakkan -->
-    <div class="tradingview-widget-container">
-        <div id="tradingview_advanced_chart" style="height: 100%; width: 100%;"></div>
-        
-        <!-- Memuat Script Library Utama Resmi TradingView -->
-        <script type="text/javascript" src="https://tradingview.com"></script>
-        <script type="text/javascript">
-        new TradingView.widget({
-            "autosize": true,
-            "symbol": "BINANCE:BTCUSDT",
-            "interval": "60",
-            "timezone": "Asia/Jakarta",
-            "theme": "dark",
-            "style": "1",
-            "locale": "id",
-            "enable_publishing": false,
-            "allow_symbol_change": true,
-            "container_id": "tradingview_advanced_chart",
-            "hide_side_toolbar": false, // Memunculkan semua ALAT GAMBAR di kiri
-            "studies": [
-                "MASimple@tv-basicstudies", // Indikator MA
-                "RSI@tv-basicstudies",      // Indikator RSI
-                "MACD@tv-basicstudies"      // Indikator MACD
-            ]
-        });
-        </script>
+    <div class="tv-dashboard">
+        <!-- Bilah Kontrol Atas (Navigasi Real-Time) -->
+        <div class="tv-navbar">
+            <span class="tv-brand">📊 LIVE_CHARTS</span>
+            
+            <!-- Input Cari / Tambah Chart Apa Pun -->
+            <div class="search-container">
+                <input type="text" id="symbolInput" placeholder="Ketik Simbol (Contoh: BTCUSDT, BBCA)">
+                <button id="searchBtn">Buka Chart</button>
+            </div>
+
+            <!-- Dropdown Pintasan Aset Populer -->
+            <select id="assetShortcut">
+                <option value="">-- Pilihan Cepat --</option>
+                <optgroup label="Crypto (Binance)">
+                    <option value="BINANCE:BTCUSDT">BTC/USDT (Bitcoin)</option>
+                    <option value="BINANCE:ETHUSDT">ETH/USDT (Ethereum)</option>
+                    <option value="BINANCE:SOLUSDT">SOL/USDT (Solana)</option>
+                </optgroup>
+                <optgroup label="Saham Indonesia (IHSG)">
+                    <option value="IDX:BBCA">BBCA (Bank BCA)</option>
+                    <option value="IDX:BBRI">BBRI (Bank BRI)</option>
+                    <option value="IDX:TLKM">TLKM (Telkom)</option>
+                </optgroup>
+                <optgroup label="Saham Global & Komoditas">
+                    <option value="NASDAQ:AAPL">AAPL (Apple)</option>
+                    <option value="TVC:GOLD">GOLD (Emas Global)</option>
+                </optgroup>
+            </select>
+
+            <!-- Menu Ganti Timeframe (Menit, Jam, Harian, Mingguan, Bulanan) -->
+            <select id="timeframeSelect">
+                <option value="1">1 Menit</option>
+                <option value="5">5 Menit</option>
+                <option value="15">15 Menit</option>
+                <option value="60">1 Jam (60m)</option>
+                <option value="240">4 Jam (240m)</option>
+                <option value="D" selected>Harian (Daily)</option>
+                <option value="W">Mingguan (Weekly)</option>
+                <option value="M">Bulanan (Monthly)</option>
+            </select>
+        </div>
+
+        <!-- Area Workspace Grafik -->
+        <div class="tv-chart-container" id="tv_chart_workspace"></div>
     </div>
 
+    <!-- Memuat Pustaka Embed Resmi Pemroses Data Pasar -->
+    <script type="text/javascript" src="https://tradingview.com"></script>
+    
+    <script type="text/javascript">
+        // Variabel penampung objek widget
+        let tvWidget = null;
+
+        // Fungsi Utama untuk Membuat/Memperbarui Grafik secara Fleksibel
+        function initTradingViewWidget(symbol, interval) {
+            tvWidget = new TradingView.widget({
+                "autosize": true,
+                "symbol": symbol,
+                "interval": interval,
+                "timezone": "Asia/Jakarta",
+                "theme": "dark",
+                "style": "1", // Tampilan Candlestick standar
+                "locale": "id",
+                "enable_publishing": false,
+                "allow_symbol_change": true, // Mengaktifkan kolom pencarian bawaan di dalam chart
+                "hide_side_toolbar": false,  // Memunculkan seluruh alat gambar garis tren, fibonacci, penggaris di sisi kiri
+                "container_id": "tv_chart_workspace",
+                
+                // Menyuntikkan paket indikator bawaan yang banyak beredar di pasar secara otomatis
+                "studies": [
+                    "MASimple@tv-basicstudies",      // Moving Average
+                    "RSI@tv-basicstudies",           // Relative Strength Index
+                    "MACD@tv-basicstudies",          // Moving Average Convergence Divergence
+                    "StochasticRSI@tv-basicstudies", // Stochastic RSI
+                    "BB@tv-basicstudies"             // Bollinger Bands
+                ]
+            });
+        }
+
+        // Jalankan Chart Pertama Kali (Default ke Bitcoin Harian)
+        initTradingViewWidget("BINANCE:BTCUSDT", "D");
+
+        // Event Penggantian Aset lewat Kotak Pencarian Kustom
+        document.getElementById('searchBtn').addEventListener('click', () => {
+            let targetSymbol = document.getElementById('symbolInput').value.trim().toUpperCase();
+            let currentTf = document.getElementById('timeframeSelect').value;
+            
+            if (targetSymbol) {
+                // Jika user tidak mengetik bursa asal (ex: IDX: atau BINANCE:), chart akan mencoba menebak secara pintar
+                initTradingViewWidget(targetSymbol, currentTf);
+            }
+        });
+
+        // Dukungan tekan tombol 'Enter' pada kotak pencarian kustom
+        document.getElementById('symbolInput').addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') {
+                document.getElementById('searchBtn').click();
+            }
+        });
+
+        // Event Pilihan Cepat via Dropdown Aset Populer
+        document.getElementById('assetShortcut').addEventListener('change', (e) => {
+            if (e.target.value) {
+                let currentTf = document.getElementById('timeframeSelect').value;
+                initTradingViewWidget(e.target.value, currentTf);
+                document.getElementById('symbolInput').value = ""; // Bersihkan text input kustom
+            }
+        });
+
+        // Event Penggantian Jangka Waktu (Timeframe Menit, Jam, Harian, Mingguan, Bulanan)
+        document.getElementById('timeframeSelect').addEventListener('change', (e) => {
+            // Ambil simbol aktif langsung dari widget tradingview yang sedang berjalan
+            let activeSymbol = tvWidget.options.symbol;
+            initTradingViewWidget(activeSymbol, e.target.value);
+        });
+    </script>
 </body>
 </html>
